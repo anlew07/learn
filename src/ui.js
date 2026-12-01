@@ -10,6 +10,7 @@ import { SORTIE } from "./config/sortie-data.js";
 import { stepSortie, advanceSortie, chooseSortieSkill, retreatSortie, DURATION_TICKS } from "./systems/sortie-sim.js";
 import { replaySortieProgress } from "./systems/sortie-trace.js";
 import { getAutonomousEncounterDecision } from "./systems/encounter-controller.js";
+import { advanceAutoEncounter, isAutoEncounter, AUTO_ENCOUNTER_SPEED } from "./systems/auto-encounter.js";
 import { drawSortie } from "./ui/sortie-stage.js";
 import { getStageView } from "./presentation/stage-view.js";
 import { getCombatNextStep } from "./presentation/combat-next-step.js";
@@ -790,35 +791,36 @@ function encounterHtml() {
  const battle=encounterBattle;
  if(!pending||!battle)return "";
  const remaining=Math.max(0,Math.ceil((DURATION_TICKS-battle.tick)/60));
- const skillChoice=battle.skillChoicePending;
+ const automatic=isAutoEncounter(run);
+ const skillChoice=battle.skillChoicePending&&!automatic;
  const missionView=getEncounterMissionView(battle.mission,battle.tick,SORTIE.mission.rewardStones);
  const missionId=battle.mission?.id==="salvage"?"salvage":"safe";
  const powerName=battle.skillId==="rune"?"聚灵阵纹":
   battle.skillId==="thunder"?"驭雷符":"等待觉醒";
  return '<main class="encounter-screen" data-mission="'+missionId+'" data-encounter-screen aria-label="灵灾实时遭遇">'+
-  '<header class="encounter-top"><div><small>本源意识 · 正式世界遭遇</small><strong>灵灾 · 第'+pending.day+'日排险</strong></div>'+
-  '<span class="encounter-state">'+(run.paused?(skillChoice?"战技选择":"战斗暂停"):"意识接管")+'</span></header>'+
+  '<header class="encounter-top"><div><small>'+(automatic?"分身自主排险 · "+AUTO_ENCOUNTER_SPEED+"×":"本源意识 · 正式世界遭遇")+'</small><strong>灵灾 · 第'+pending.day+'日排险</strong></div>'+
+  '<span class="encounter-state">'+(run.paused?(skillChoice?"战技选择":"战斗暂停"):(automatic?"自动战斗":"意识接管"))+'</span></header>'+
   '<section class="encounter-hud" aria-label="战斗状态">'+
   '<div><small>生命</small><b data-encounter-hp>'+battle.hero.hp+'/'+battle.maxHp+'</b></div>'+
   '<div><small>剩余</small><b data-encounter-time>'+remaining+'秒</b></div>'+
   '<div><small>击退</small><b data-encounter-defeated>'+battle.defeated+'</b></div>'+
   '<div><small>碎片</small><b data-encounter-shards>'+battle.collectedShards+'</b></div>'+
-  '<div class="encounter-skill"><small>战技</small><b>'+esc(powerName)+'</b></div></section>'+
+  '<div class="encounter-skill"><small>战技</small><b data-encounter-skill>'+esc(powerName)+'</b></div></section>'+
   (missionView?'<section class="encounter-objective" data-state="'+missionView.state+'" data-encounter-objective aria-label="险地回收进度">'+
    '<span data-encounter-objective-label>'+esc(missionView.label)+'</span>'+
    '<div class="encounter-objective-track"><i data-encounter-objective-fill style="width:'+missionView.progress+'%"></i></div></section>':"")+
   '<section class="encounter-field" aria-label="灵灾战场">'+
-  '<canvas width="320" height="448" data-encounter-canvas role="img" aria-label="灵灾战场：分身自动攻击，玩家控制走位"></canvas>'+
+  '<canvas width="320" height="448" data-encounter-canvas role="img" aria-label="'+(automatic?"灵灾战场：分身自主移动和攻击":"灵灾战场：分身自动攻击，玩家控制走位")+'"></canvas>'+
   '<div class="encounter-controls">'+
-  '<div class="encounter-joystick" data-encounter-joystick role="group" aria-label="移动摇杆" aria-describedby="encounter-control-hint">'+
-  '<span data-encounter-knob></span></div>'+
+  (automatic?'<span></span>':'<div class="encounter-joystick" data-encounter-joystick role="group" aria-label="移动摇杆" aria-describedby="encounter-control-hint">'+
+  '<span data-encounter-knob></span></div>')+
   '<div class="encounter-buttons">'+
   (pending.error?'<small class="encounter-error" role="alert">'+esc(pending.error)+'</small>':"")+
   (battle.outcome!=="running"?'<button data-action="encounter-settle">重试结算</button>':
    '<button data-action="encounter-toggle">'+(run.paused?"继续战斗":"暂停战斗")+'</button>')+
-  (battle.outcome==="running"?'<button data-action="encounter-ai-handoff">交还 AI</button>':'')+
-  (battle.outcome==="running"?'<button data-action="encounter-retreat">'+(missionView?.canBankObjective?"撤离 · +"+SORTIE.mission.rewardStones+"灵石":"撤离")+'</button>':'')+
-  '<small id="encounter-control-hint">自动攻击 · 拖动走位 · 松手停止</small></div></div></section>'+
+  (!automatic&&battle.outcome==="running"?'<button data-action="encounter-ai-handoff">交还 AI</button>':'')+
+  (!automatic&&battle.outcome==="running"?'<button data-action="encounter-retreat">'+(missionView?.canBankObjective?"撤离 · +"+SORTIE.mission.rewardStones+"灵石":"撤离")+'</button>':'')+
+  '<small id="encounter-control-hint">'+(automatic?"自主走位 · 自动攻击 · 自动战技":"自动攻击 · 拖动走位 · 松手停止")+'</small></div></div></section>'+
   '<p class="encounter-footnote">战斗期间世界日期暂停；结束后灵灾排险与其他世界本日行动只结算一次。</p>'+
   (skillChoice?'<div class="encounter-choice" role="presentation"><section role="dialog" aria-modal="true" aria-labelledby="encounter-choice-title">'+
    '<small>战斗暂停 · 第'+remaining+'秒</small><h2 id="encounter-choice-title">战技觉醒</h2>'+
@@ -867,17 +869,21 @@ function encounterResultHtml() {
    ' · 危机 '+(world.dDelta>=0?"+":"")+n(world.dDelta)+'%</span></div>').join("")+'</div></section>';
 }
 function startEncounterLoop() {
- if(encounterFrameId||!run?.pendingEncounter||run.pendingEncounter.controller!=="player"||
-  run.paused||document.hidden||!session.isOwner||!encounterBattle||
-  encounterBattle.outcome!=="running"||encounterBattle.skillChoicePending||saveError)return;
+ const automatic=isAutoEncounter(run);
+ if(encounterFrameId||!run?.pendingEncounter||(!automatic&&run.pendingEncounter.controller!=="player")||
+  commandBusy||run.paused||document.hidden||!session.isOwner||!encounterBattle||
+  encounterBattle.outcome!=="running"||(!automatic&&encounterBattle.skillChoicePending)||saveError)return;
  const frame=(now)=>{
   encounterFrameId=0;
-  if(!run?.pendingEncounter||run.pendingEncounter.controller!=="player"||
-   run.paused||document.hidden||!session.isOwner||saveError)return;
+  if(!run?.pendingEncounter||(!isAutoEncounter(run)&&run.pendingEncounter.controller!=="player")||
+   commandBusy||run.paused||document.hidden||!session.isOwner||saveError)return;
   if(encounterLastFrame===null)encounterLastFrame=now;
   const elapsed=Math.min(50,Math.max(0,now-encounterLastFrame));
   encounterLastFrame=now;
-  advanceSortie(encounterBattle,encounterInput(),elapsed,(_battle,input)=>{
+  if(automatic){
+   try{advanceAutoEncounter(encounterBattle,run.pendingEncounter.actions,elapsed);}
+   catch(error){run.paused=true;run.pendingEncounter.error=String(error.message||error);stopEncounterLoop();queueSave();render();return;}
+  }else advanceSortie(encounterBattle,encounterInput(),elapsed,(_battle,input)=>{
    run.pendingEncounter.actions.push(["tick",input.x,input.y]);
   });
   const canvas=app.querySelector("[data-encounter-canvas]");
@@ -890,6 +896,8 @@ function startEncounterLoop() {
   if(time)time.textContent=Math.max(0,Math.ceil((DURATION_TICKS-encounterBattle.tick)/60))+"秒";
   if(defeated)defeated.textContent=String(encounterBattle.defeated);
   if(shards)shards.textContent=String(encounterBattle.collectedShards);
+  const skill=app.querySelector("[data-encounter-skill]");
+  if(automatic&&skill)skill.textContent=encounterBattle.skillId==="rune"?"聚灵阵纹":encounterBattle.skillId==="thunder"?"驭雷符":"等待觉醒";
   const missionView=getEncounterMissionView(encounterBattle.mission,encounterBattle.tick,SORTIE.mission.rewardStones);
   const objective=app.querySelector("[data-encounter-objective]");
   if(objective&&missionView){
@@ -906,7 +914,7 @@ function startEncounterLoop() {
   if(handoffButton)handoffButton.textContent=
    encounterBattle.mission?.id==="salvage"&&encounterBattle.mission.status!=="completed"?
     "交还 AI（放弃回收）":"交还 AI";
-  if(encounterBattle.skillChoicePending){
+  if(!automatic&&encounterBattle.skillChoicePending){
    stopEncounterLoop();
    run.paused=true;
    resetEncounterInput();
@@ -932,12 +940,13 @@ async function commitEncounterResult(alreadyBusy=false) {
  commandBusy=true;
  stopEncounterLoop();
  resetEncounterInput();
+ const autoContinue=isAutoEncounter(run)&&!run.paused;
  const previousKeys=new Set(pendingDecisions(run).map(item=>item.key));
  const pendingId=run.pendingEncounter.id;
  const result=Engine.settleEncounter(run,{sortieId:pendingId});
  if(!result.ok){
   run.paused=true;
-  if(run.pendingEncounter.controller==="ai")run.pendingEncounter.controller="player";
+  if(run.pendingEncounter.controller==="ai"&&!isAutoEncounter(run))run.pendingEncounter.controller="player";
   run.pendingEncounter.error=result.error;
   queueSave();
   commandBusy=false;
@@ -954,14 +963,19 @@ async function commitEncounterResult(alreadyBusy=false) {
  encounterCommitPending=true;
  try{
   await saveRepository.enqueueSave(nextRun,nextProfile);
+  const allowResume=autoContinue&&!run.paused;
   run=nextRun;profile=nextProfile;encounterBattle=null;
   saveError=false;
   tab="scene";infoPage="";sceneWorldId="lingzai";
   const interrupted=pauseForDecision(previousKeys);
-  if(!interrupted)scenePanel="encounter-result";
+  if(!interrupted){
+   if(allowResume&&nextRun.active&&result.receipt.battle.outcome==="won"&&session.isOwner&&!document.hidden){
+    run.paused=false;scenePanel="";resetDayClock();
+   }else scenePanel="encounter-result";
+  }
  }catch(error){
   saveError=true;run.paused=true;
-  if(run.pendingEncounter.controller==="ai")run.pendingEncounter.controller="player";
+  if(run.pendingEncounter.controller==="ai"&&!isAutoEncounter(run))run.pendingEncounter.controller="player";
   console.error("存档失败",error);
  }finally{
   encounterCommitPending=false;commandBusy=false;render();
@@ -1038,7 +1052,18 @@ function beginEncounterBeforeStep() {
  const started=Engine.beginEncounter(run,"lingzai");
  if(!started.ok)return false;
  tab="scene";infoPage="";sceneWorldId="lingzai";
- // Every encounter exposes the mission choice; the last controller remains the default hint.
+ if(run.autoAdvance===true){
+  const mission=Engine.setEncounterMission(run,"safe");
+  const mode=mission.ok?Engine.setEncounterMode(run,"ai"):mission;
+  if(mode.ok){
+   scenePanel="";run.paused=false;commandBusy=true;
+   const saved=queueSave();render();
+   void saved.then(()=>{commandBusy=false;render();});
+   return true;
+  }
+  run.paused=true;
+ }
+ // Preserve the legacy experimental choice flow for existing/debug saves.
  scenePanel="encounter";
  queueSave();render();
  return true;
@@ -1233,7 +1258,7 @@ function render(){
    outcomeGuidanceHtml()+statsHtml()+run.worlds.slice(-8).reverse().map(worldOverviewHtml).join("");
   app.innerHTML=banner+controls()+'<div class="stack">'+content+'</div>'+footer()+persistenceBanner();return;
  }
- if(tab==="scene"&&run.pendingEncounter?.controller==="player"){
+ if(tab==="scene"&&(isAutoEncounter(run)||run.pendingEncounter?.controller==="player")){
   stopPixelStage();
   if(!encounterBattle){
    const restored=restoreEncounterBattle();
@@ -1247,7 +1272,7 @@ function render(){
   app.innerHTML=banner+encounterHtml()+persistenceBanner();
   const canvas=app.querySelector("[data-encounter-canvas]");
   if(canvas)drawSortie(canvas,encounterBattle);
-  if(!run.paused&&!encounterBattle.skillChoicePending)startEncounterLoop();
+  if(!run.paused&&(isAutoEncounter(run)||!encounterBattle.skillChoicePending))startEncounterLoop();
   else stopEncounterLoop();
   return;
  }
@@ -1332,6 +1357,7 @@ function confirmNew(mode="full"){
  const seed=Date.now().toString(36)+"-"+Math.floor(Math.random()*100000);
  const waves=document.querySelector("#waves-enabled")?.checked??run?.waves??true;
  run=Engine.fresh(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
+ run.autoAdvance=!isDebug;
  run.onboardingFocus=mode==="focus"&&profile.runCount===0;
  tab=isDebug?"world":"scene";sceneWorldId="lingzai";scenePanel="";
  resetDayClock();queueSave();render();return true;
@@ -1416,7 +1442,7 @@ function handleClick(target){
  if(action==="encounter-settle"){void commitEncounterResult();return;}
  if(action==="encounter-player"){chooseEncounterController("player");return;}
  if(action==="encounter-toggle"){
-  if(!run.pendingEncounter||run.pendingEncounter.controller!=="player")return;
+  if(!run.pendingEncounter||(!isAutoEncounter(run)&&run.pendingEncounter.controller!=="player"))return;
   if(run.paused){run.paused=false;encounterLastFrame=null;}
   else {run.paused=true;resetEncounterInput();stopEncounterLoop();}
   queueSave();render();
@@ -1562,7 +1588,7 @@ app.addEventListener("change",event=>{
 });
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden&&run&&session.isOwner&&!run.paused){
-  if(run.pendingEncounter?.controller==="player"){
+  if(run.pendingEncounter?.controller==="player"||isAutoEncounter(run)){
    resetEncounterInput();stopEncounterLoop();
   }else pauseDayClock();
   run.paused=true;queueSave();render();
@@ -1570,7 +1596,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 window.addEventListener("pagehide",()=>{
  if(run&&session.isOwner){
-  if(run.pendingEncounter?.controller==="player"){resetEncounterInput();stopEncounterLoop();}
+  if(run.pendingEncounter?.controller==="player"||isAutoEncounter(run)){resetEncounterInput();stopEncounterLoop();}
   queueSave();
  }
 });
@@ -1621,7 +1647,8 @@ setInterval(()=>{
  }
  if(run.pendingEncounter){
   tickStarted=performance.now();
-  if(run.pendingEncounter.controller==="player"&&!run.paused)startEncounterLoop();
+  if(isAutoEncounter(run)){if(!run.paused)startEncounterLoop();}
+  else if(run.pendingEncounter.controller==="player"&&!run.paused)startEncounterLoop();
   else if(run.pendingEncounter.controller==="ai"&&!commandBusy)void runEncounterWithAI();
   return;
  }
@@ -1658,11 +1685,12 @@ async function claimSession() {
      const needsReward=Boolean(acquired&&saved.result&&!saved.rewarded);
      const previousWorldsSaved=profile.worldsSaved;
      run=Engine.restore(saved,profile.worldsSaved);run.paused=true;
+     if(!isDebug&&!run.pendingEncounter&&run.autoAdvance===undefined)run.autoAdvance=true;
      if(run.pendingEncounter){
       const restored=restoreEncounterBattle();
       if(!restored.ok)throw new Error("正式遭遇恢复失败："+restored.error);
-      resumeAiEncounter=run.pendingEncounter.controller==="ai";
-      settleRecoveredEncounter=run.pendingEncounter.controller==="player"&&
+      resumeAiEncounter=run.pendingEncounter.controller==="ai"&&!isAutoEncounter(run);
+      settleRecoveredEncounter=(run.pendingEncounter.controller==="player"||isAutoEncounter(run))&&
        encounterBattle.outcome!=="running";
      }
      profile.worldsSaved=Math.max(profile.worldsSaved,run.worldsSavedCount||0);
