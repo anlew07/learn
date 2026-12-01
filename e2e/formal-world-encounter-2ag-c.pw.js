@@ -427,7 +427,9 @@ test("formal battle leads to real cross-world aid", async ({ page }) => {
   expect(preview.available).toBe(true);
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator('[data-action="aid"][data-mode="p"]').tap();
-  await expect.poll(async () => (await getSavedState(page)).run.ap).toBe(before.ap - preview.apCost);
+  await expect
+    .poll(async () => (await getSavedState(page)).run.ap)
+    .toBe(before.ap - preview.apCost);
   const after = (await getSavedState(page)).run;
   const source = after.worlds.find((world) => world.id === "lingzai");
   const target = after.worlds.find((world) => world.id === "zombie");
