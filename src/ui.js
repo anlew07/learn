@@ -14,6 +14,7 @@ import { drawSortie } from "./ui/sortie-stage.js";
 import { getStageView } from "./presentation/stage-view.js";
 import { getCombatNextStep } from "./presentation/combat-next-step.js";
 import { getEncounterMissionResult, getEncounterMissionView } from "./presentation/encounter-mission.js";
+import { getEncounterAidView } from "./presentation/encounter-aid.js";
 import { DAY_DURATION_MS, readDayProgress } from "./presentation/day-progress.js";
 import { nextNewDecision, pendingDecisions } from "./presentation/decision-attention.js";
 import { startPixelStage, stopPixelStage } from "./ui/pixel-stage.js";
@@ -827,6 +828,21 @@ function encounterHtml() {
    '</section></div>':"")+
   '</main>';
 }
+function encounterAidHtml(){
+ const view=getEncounterAidView(run);
+ if(!view)return "";
+ const heading='<div class="encounter-result-heading" data-encounter-aid><strong>灵石用途</strong><p>当前储备 '+n(view.resource)+' 灵石 · 可留作自身救援</p>';
+ if(!view.targets.length)return heading+'<p class="hint">成功救援开启其他世界后，可提供跨界援助。</p></div>';
+ return heading+view.targets.map(target=>{
+  const effects=target.available.map(option=>(option.mode==="p"?"救援准备 +":"危机压力 −")+n(option.actualDelta)+"%").join(" / ");
+  return '<div class="aid-option" data-encounter-aid-target="'+esc(target.id)+'"><b>'+esc(target.name)+'</b>'+
+   (target.available.length?
+    '<p class="hint">'+esc(effects)+' · 消耗 '+n(target.resourceCost)+' 灵石、'+n(target.apCost)+' AP、'+n(target.soulCost)+' 灵魂</p>'+
+    '<p class="hint">援助后剩余 '+n(target.sourceAfter)+' 灵石'+(target.jeopardizesSourceFinale?' · 可能延后自身救援':'')+'</p>'+
+    '<button class="btn-soft" data-action="result-aid" data-world="'+esc(target.id)+'">预览援助</button>':
+    '<p class="hint">'+esc(target.reason)+'</p>')+'</div>';
+ }).join("")+'</div>';
+}
 function encounterResultHtml() {
  const result=run?.lastEncounter;
  if(!result)return '<p class="hint">暂无已结算的实时遭遇。</p>';
@@ -844,6 +860,7 @@ function encounterResultHtml() {
   '<span>救援准备 <b>+'+n(battle.progress)+'%</b></span></div>'+
   (ling?'<p>灵灾世界：资源 '+(ling.resourceDelta>=0?"+":"")+n(ling.resourceDelta)+
    ' · 危机 '+(ling.dDelta>=0?"+":"")+n(ling.dDelta)+'%</p>':"")+
+  encounterAidHtml()+
   '<p class="hint">第'+result.nextDay+'日已开启。其他世界也已完成本日唯一一次行动。</p>'+
   '<div class="encounter-world-deltas">'+worlds.filter(world=>world.id!=="lingzai").map(world=>
    '<div><b>'+esc(Engine.WORLDS[world.id]?.name||world.id)+'</b><span>资源 '+(world.resourceDelta>=0?"+":"")+n(world.resourceDelta)+
@@ -1428,6 +1445,11 @@ function handleClick(target){
   run.pendingEncounter.actions.push(["retreat"]);
   run.paused=true;resetEncounterInput();stopEncounterLoop();
   void commitEncounterResult();return;
+ }
+ if(action==="result-aid"){
+   const view=getEncounterAidView(run);
+   if(!view?.targets.some(item=>item.id===id&&item.available.length)){render();return;}
+   aidSourceId=view.sourceId;aidTargetId=id;tab="scene";scenePanel="aid";render();return;
  }
  if(action==="crisis-aid"){
    const choices=Engine.advise(run);

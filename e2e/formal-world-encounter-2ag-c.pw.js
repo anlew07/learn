@@ -391,3 +391,58 @@ test("real touch movement completes salvage and formal extraction banks its rewa
   expect(settled.run.lastEncounter.battle.stones).toBeGreaterThanOrEqual(2);
   expect(settled.run.worlds.find((world) => world.id === "lingzai").metrics.actions.fight).toBe(1);
 });
+
+test("formal battle leads to real cross-world aid", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installFightFixture(page);
+  await page.locator('[data-action="step"]').tap();
+  await page.locator('[data-action="encounter-ai"]').tap();
+  await expect.poll(async () => (await getSavedState(page)).run.day).toBe(2);
+  const before = (await getSavedState(page)).run;
+  const result = page.locator('[data-stage-panel="encounter-result"]');
+  const event = page.locator('[data-stage-panel="event"]');
+  await expect(result.or(event)).toBeVisible();
+  if (await event.isVisible()) {
+    await page.locator('.stage-sheet-head [data-action="scene-close"]').tap();
+    await page.locator('[data-action="scene-world"][data-world="lingzai"]').tap();
+    await page.locator('[data-action="scene-panel"][data-panel="menu"]').tap();
+    await page.locator('[data-stage-panel="menu"] [data-panel="report"]').tap();
+  }
+
+  const aid = page.locator('[data-encounter-aid-target="zombie"]');
+  await expect(aid).toBeVisible();
+  await expect(aid).toContainText("灵石");
+  await aid.locator('[data-action="result-aid"]').tap();
+  await expect(page.locator('[data-stage-panel="aid"]')).toBeVisible();
+  await expect(page.locator("#aid-from")).toHaveValue("lingzai");
+  await expect(page.locator("#aid-to")).toHaveValue("zombie");
+  expect((await getSavedState(page)).run).toEqual(before);
+
+  const preview = await page.evaluate(async () => {
+    const Engine = (await import("/src/engine.js")).default;
+    const { saveRepository } = await import("/src/services/persistence.js");
+    const { run } = await saveRepository.load();
+    return Engine.previewAid(run, "lingzai", "zombie", "p");
+  });
+  expect(preview.available).toBe(true);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator('[data-action="aid"][data-mode="p"]').tap();
+  await expect
+    .poll(async () => (await getSavedState(page)).run.ap)
+    .toBe(before.ap - preview.apCost);
+  const after = (await getSavedState(page)).run;
+  const source = after.worlds.find((world) => world.id === "lingzai");
+  const target = after.worlds.find((world) => world.id === "zombie");
+  expect(source.resource).toBeCloseTo(
+    before.worlds.find((world) => world.id === "lingzai").resource - preview.resourceCost,
+    2,
+  );
+  expect(target.p).toBeCloseTo(
+    before.worlds.find((world) => world.id === "zombie").p + preview.actualDelta,
+    2,
+  );
+  expect(after.soul).toBe(before.soul - preview.soulCost);
+  expect(after.day).toBe(before.day);
+  expect(source.metrics.actions.fight).toBe(1);
+  await expect(page.locator('[data-action="aid"][data-mode="p"]')).toBeDisabled();
+});
