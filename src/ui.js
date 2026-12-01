@@ -1207,7 +1207,7 @@ function sceneHtml() {
   esc(showOpeningHint?getOpeningBrief(profile).stageHint:actionText)+'</span>'+
   ((feedback||((view.encounter||(view.worldId==="lingzai"&&run.lastEncounter?.day===run.day-1))&&!inQuickStart()))?
     '<button type="button" class="stage-action-report" data-action="scene-panel" data-panel="report" aria-label="查看第'+
-      (view.encounter?.day??run.lastEncounter.day)+'日真实战报">战报 ›</button>':'')+'</div>'+
+      (feedback?.day??view.encounter?.day??run.lastEncounter.day)+'日真实战报">战报 ›</button>':'')+'</div>'+
   '</section>'+
   '<section class="stage-bars" aria-label="当前世界状况">'+
   '<div class="stage-meter stage-meter-rescue"><div class="stage-meter-head"><span>救援准备</span><b>'+Math.round(view.rescue)+'<small>%</small></b></div>'+
@@ -1384,7 +1384,8 @@ function handleClick(target){
  if(action==="scene-world"){if(activeWorlds().some(w=>w.id===id)&&!inQuickStart()){sceneWorldId=id;scenePanel="";render();}return;}
  if(action==="scene-panel"){
   const nextPanel=target.dataset.panel||"";
-  if(nextPanel==="event"&&session.isOwner&&run?.active&&!run.paused&&pendingDecisions(run).length){
+  const reviewAutoBattle=nextPanel==="report"&&run?.active&&getAutomaticBattleFeedback(run,Engine.byId(run,sceneWorldId));
+  if(session.isOwner&&run?.active&&!run.paused&&((nextPanel==="event"&&pendingDecisions(run).length)||reviewAutoBattle)){
    pauseDayClock();run.paused=true;queueSave();
   }
   scenePanel=nextPanel;render();return;
