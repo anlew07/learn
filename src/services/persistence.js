@@ -149,6 +149,7 @@ export function assertRestorableSnapshot({ run, profile }, version) {
       !Array.isArray(run.echoes) ||
       typeof run.active !== "boolean" ||
       typeof run.paused !== "boolean" ||
+      (run.autoAdvance !== undefined && typeof run.autoAdvance !== "boolean") ||
       (run.encounterPreference !== undefined &&
         !["ask", "player", "ai"].includes(run.encounterPreference)) ||
       (run.pendingEncounter !== undefined &&
