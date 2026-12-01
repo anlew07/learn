@@ -963,12 +963,13 @@ async function commitEncounterResult(alreadyBusy=false) {
  encounterCommitPending=true;
  try{
   await saveRepository.enqueueSave(nextRun,nextProfile);
+  const allowResume=autoContinue&&!run.paused;
   run=nextRun;profile=nextProfile;encounterBattle=null;
   saveError=false;
   tab="scene";infoPage="";sceneWorldId="lingzai";
   const interrupted=pauseForDecision(previousKeys);
   if(!interrupted){
-   if(autoContinue&&nextRun.active&&result.receipt.battle.outcome==="won"&&session.isOwner&&!document.hidden){
+   if(allowResume&&nextRun.active&&result.receipt.battle.outcome==="won"&&session.isOwner&&!document.hidden){
     run.paused=false;scenePanel="";resetDayClock();
    }else scenePanel="encounter-result";
   }
