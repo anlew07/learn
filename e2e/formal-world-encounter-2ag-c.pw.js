@@ -233,15 +233,10 @@ for (const viewport of [
 
       const group = page.locator(".encounter-mission-choices");
       const safe = page.locator('[data-action="encounter-mission"][data-mission="safe"]');
-      const salvage = page.locator(
-        '[data-action="encounter-mission"][data-mission="salvage"]',
-      );
+      const salvage = page.locator('[data-action="encounter-mission"][data-mission="salvage"]');
       const help = page.locator("#encounter-mission-help");
 
-      await expect(group).toHaveAttribute(
-        "aria-describedby",
-        "encounter-mission-help",
-      );
+      await expect(group).toHaveAttribute("aria-describedby", "encounter-mission-help");
       await expect(safe).toContainText("不接回收目标");
       await expect(salvage).toContainText("10秒后出现");
       await expect(salvage).toContainText("守住1秒");
