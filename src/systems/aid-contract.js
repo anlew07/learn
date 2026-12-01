@@ -6,8 +6,8 @@ import { WORLDS } from "../config/game-data.js";
  * No state changes, RNG draws or speculative future probabilities.
  */
 export function previewResourceAid(state, sourceId, targetId, mode) {
-  const source = state?.worlds?.find((world) => world.id === sourceId);
-  const target = state?.worlds?.find((world) => world.id === targetId);
+  const source = state?.worlds?.find((world) => world.id === sourceId && world.status === "running");
+  const target = state?.worlds?.find((world) => world.id === targetId && world.status === "running");
   const resourceCost = 4;
   const apCost = 1;
   const soulCost = 1;
