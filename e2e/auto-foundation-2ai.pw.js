@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { getSavedState } from "./helpers/run-fixtures.js";
 
-test("automatic foundation runs, pauses, restores and continues without takeover", async ({ page }) => {
+test("automatic battle pauses, restores and resumes without takeover", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?debug=1");
