@@ -182,6 +182,7 @@
   font-size: 12px !important;
   pointer-events: auto;
 }
+.stage-auto-battle-feedback .stage-action-text { white-space: normal; overflow-wrap: anywhere; }
 .stage-onboarding-hint .stage-action-marker { display: none; }
 .stage-onboarding-hint .stage-action-text {
   white-space: normal;
