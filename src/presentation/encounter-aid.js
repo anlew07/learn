@@ -6,7 +6,7 @@ export function getEncounterAidView(run) {
   if (!run?.active || run.pendingEncounter || !receipt ||
       receipt.nextDay !== run.day || receipt.day + 1 !== run.day) return null;
 
-  const sourceReceipt = receipt.worlds?.find((world) => world.id === "lingzai");
+  const sourceReceipt = receipt.worlds?.find((world) => world.id === "lingzai" && world.actionId === "fight");
   const source = run.worlds.find((world) =>
     world.id === "lingzai" && world.status === "running");
   // An ended source must not be confused with a newly arrived same-type world.
