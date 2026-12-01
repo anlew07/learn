@@ -392,15 +392,19 @@ test("real touch movement completes salvage and formal extraction banks its rewa
   expect(settled.run.worlds.find((world) => world.id === "lingzai").metrics.actions.fight).toBe(1);
 });
 
-test("settled formal battle links to the existing aid preview and real payment", async ({ page }) => {
+test("formal battle leads to real cross-world aid", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installFightFixture(page);
   await page.locator('[data-action="step"]').tap();
   await page.locator('[data-action="encounter-ai"]').tap();
   await expect.poll(async () => (await getSavedState(page)).run.day).toBe(2);
   const before = (await getSavedState(page)).run;
-  if (await page.locator('[data-stage-panel="event"]').isVisible()) {
+  const result = page.locator('[data-stage-panel="encounter-result"]');
+  const event = page.locator('[data-stage-panel="event"]');
+  await expect(result.or(event)).toBeVisible();
+  if (await event.isVisible()) {
     await page.locator('.stage-sheet-head [data-action="scene-close"]').tap();
+    await page.locator('[data-action="scene-world"][data-world="lingzai"]').tap();
     await page.locator('[data-action="scene-panel"][data-panel="menu"]').tap();
     await page.locator('[data-stage-panel="menu"] [data-panel="report"]').tap();
   }
@@ -423,9 +427,7 @@ test("settled formal battle links to the existing aid preview and real payment",
   expect(preview.available).toBe(true);
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator('[data-action="aid"][data-mode="p"]').tap();
-  await expect
-    .poll(async () => (await getSavedState(page)).run.ap)
-    .toBe(before.ap - preview.apCost);
+  await expect.poll(async () => (await getSavedState(page)).run.ap).toBe(before.ap - preview.apCost);
   const after = (await getSavedState(page)).run;
   const source = after.worlds.find((world) => world.id === "lingzai");
   const target = after.worlds.find((world) => world.id === "zombie");
