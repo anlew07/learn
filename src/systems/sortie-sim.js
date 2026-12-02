@@ -34,12 +34,17 @@ export function createSortie(seed = "lingzai-demo", danger = 0, forgeLevel = 0, 
   if (!Number.isInteger(combatLevel) || combatLevel < 1 || combatLevel > 4) {
     throw new Error("Invalid combat level");
   }
+  const skillLevels = Object.fromEntries(SORTIE.skills.options.map((id) => {
+    const level = options?.skillLevels?.[id] ?? 1;
+    if (!Number.isInteger(level) || level < 1 || level > 2) throw new Error("Invalid skill level");
+    return [id, level];
+  }));
   const safeDanger = clamp(Number.isFinite(danger) ? danger : 0, 0, 100);
   if (!Number.isInteger(forgeLevel) || forgeLevel < 0 ||
     forgeLevel > SORTIE.forge.maxLevel) throw new Error("Invalid forge level");
   return {
     seed: String(seed), rng: hashSeed(seed), danger: safeDanger, tick: 0, remainderMs: 0,
-    skillReleaseMode, combatLevel,
+    skillReleaseMode, combatLevel, skillLevels,
     maxHp: SORTIE.player.hp + combatLevel - 1,
     forgeLevel, weaponDamage: SORTIE.weapon.damage + forgeLevel * SORTIE.forge.damageBonus,
     hero: { x: SORTIE.player.x, y: SORTIE.player.y, hp: SORTIE.player.hp + combatLevel - 1, invulnerable: 0 },
@@ -124,12 +129,7 @@ function applySkillEffects(battle) {
     battle.thunderNextTick += Math.round(
       SORTIE.skills.thunderCooldownSeconds * SORTIE.ticksPerSecond,
     );
-    const targets = battle.enemies
-      .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
-      .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
-      .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)
-      .slice(0, SORTIE.skills.thunderTargets)
-      .map(({ enemy }) => enemy);
+    const targets = selectThunderTargets(battle);
     if (targets.length) {
       battle.flashTargets = targets.map(({ x, y }) => ({ x, y }));
       battle.flashUntil = battle.tick + 15;
@@ -142,7 +142,7 @@ function applySkillEffects(battle) {
     battle.runeNextTick += Math.round(
       SORTIE.skills.runeRechargeSeconds * SORTIE.ticksPerSecond,
     );
-    battle.runeShield = 1;
+    battle.runeShield = SORTIE.skills.runeChargesByLevel[battle.skillLevels.rune] ?? 1;
   }
 }
 
@@ -185,6 +185,28 @@ function advanceEnemies(battle) {
     enemy.x += dx / len * step; enemy.y += dy / len * step;
   }
 }
+function selectThunderTargets(battle) {
+  const inRange = battle.enemies
+    .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
+    .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
+    .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id);
+  // Preserve the legacy base-target configuration (also used by 2H experiments).
+  if (battle.skillLevels.thunder === 1) {
+    return inRange.slice(0, SORTIE.skills.thunderTargets).map(({ enemy }) => enemy);
+  }
+  const maxTargets = SORTIE.skills.thunderTargetsByLevel[2];
+  const primary = inRange[0]?.enemy;
+  if (!primary) return [];
+  const targets = [primary];
+  if (maxTargets > 1) {
+    const secondary = battle.enemies
+      .filter((enemy) => enemy.hp > 0 && enemy.id !== primary.id &&
+        distance(enemy, primary) <= SORTIE.skills.thunderChainRadius)
+      .sort((a, b) => distance(a, primary) - distance(b, primary) || a.id - b.id)[0];
+    if (secondary) targets.push(secondary);
+  }
+  return targets;
+}
 /** No world-building slot is touched: this choice exists only during this sortie. */
 export function chooseSortieSkill(battle, powerId) {
   if (!battle || battle.outcome !== "running" || !battle.skillChoicePending) {
@@ -205,7 +227,7 @@ export function chooseSortieSkill(battle, powerId) {
       Math.round(SORTIE.skills.thunderCooldownSeconds * SORTIE.ticksPerSecond);
   }
   if (powerId === "rune") {
-    battle.runeShield = 1;
+    battle.runeShield = SORTIE.skills.runeChargesByLevel[battle.skillLevels.rune] ?? 1;
     battle.runeNextTick = battle.tick +
       Math.round(SORTIE.skills.runeRechargeSeconds * SORTIE.ticksPerSecond);
   }
@@ -227,22 +249,17 @@ export function castSortieSkill(battle) {
     if (battle.tick < battle.thunderNextTick) {
       return { ok: false, error: "驭雷符仍在冷却" };
     }
-    const target = battle.enemies
-      .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
-      .filter(({ enemy, range }) =>
-        enemy.hp > 0 && range <= SORTIE.skills.thunderRange,
-      )
-      .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)[0];
-    if (!target) return { ok: false, error: "攻击范围内没有目标" };
+    const targets = selectThunderTargets(battle);
+    if (!targets.length) return { ok: false, error: "攻击范围内没有目标" };
 
     battle.thunderNextTick =
       battle.tick + Math.round(SORTIE.skills.thunderCooldownSeconds * SORTIE.ticksPerSecond);
-    battle.flashTargets = [{ x: target.enemy.x, y: target.enemy.y }];
+    battle.flashTargets = targets.map(({ x, y }) => ({ x, y }));
     battle.flashUntil = battle.tick + 15;
-    battle.thunderHits++;
-    damageEnemy(battle, target.enemy, SORTIE.skills.thunderDamage);
+    battle.thunderHits += targets.length;
+    for (const enemy of targets) damageEnemy(battle, enemy, SORTIE.skills.thunderDamage);
     battle.enemies = battle.enemies.filter((enemy) => enemy.hp > 0);
-    return { ok: true, skillId: "thunder", targets: 1 };
+    return { ok: true, skillId: "thunder", targets: targets.length };
   }
   if (battle.skillId === "rune") {
     if (battle.runeShield > 0) return { ok: false, error: "护盾尚未消耗" };
@@ -251,8 +268,8 @@ export function castSortieSkill(battle) {
     }
     battle.runeNextTick =
       battle.tick + Math.round(SORTIE.skills.runeRechargeSeconds * SORTIE.ticksPerSecond);
-    battle.runeShield = 1;
-    return { ok: true, skillId: "rune", shield: 1 };
+    battle.runeShield = SORTIE.skills.runeChargesByLevel[battle.skillLevels.rune] ?? 1;
+    return { ok: true, skillId: "rune", shield: battle.runeShield };
   }
   return { ok: false, error: "尚未选择战技" };
 }
@@ -293,7 +310,7 @@ export function stepSortie(battle, input = { x: 0, y: 0 }) {
     let damaged = bodyContact || projectile.contact;
     if (damaged && battle.runeShield > 0) {
       // One rune charge blocks the next damage source, including ranged projectiles.
-      battle.runeShield = 0;
+      battle.runeShield = Math.max(0, battle.runeShield - 1);
       battle.shieldBlocks++;
       battle.hero.invulnerable = Math.round(
         SORTIE.player.hurtSeconds * SORTIE.ticksPerSecond,

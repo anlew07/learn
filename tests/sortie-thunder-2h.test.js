@@ -53,7 +53,8 @@ describe("2H-A thunder paired-seed balance gate", () => {
     let runeBaseline = null;
     for (const variant of variants) {
       vi.resetModules();
-      vi.doMock(CONFIG_MODULE, () => ({
+      vi.doMock(CONFIG_MODULE, async (importOriginal) => ({
+        ...await importOriginal(),
         SORTIE: Object.freeze({
           ...LIVE_SORTIE,
           skills: Object.freeze({ ...BASELINE_SKILLS, ...variant.changes }),

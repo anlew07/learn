@@ -14,8 +14,8 @@ export const SORTIE = Object.freeze({
   }),
   skills: Object.freeze({
     choiceSeconds: 25, options: Object.freeze(["thunder", "rune"]),
-    thunderCooldownSeconds: 4, thunderRange: 136, thunderTargets: 1, thunderDamage: 1,
-    runeRechargeSeconds: 25,
+    thunderCooldownSeconds: 4, thunderRange: 136, thunderTargets: 1, thunderTargetsByLevel: Object.freeze({ 1: 1, 2: 2 }), thunderChainRadius: 84, thunderDamage: 1,
+    runeRechargeSeconds: 25, runeChargesByLevel: Object.freeze({ 1: 1, 2: 2 }),
   }),
   enemies: Object.freeze({
     wolf: Object.freeze({ name: "裂纹妖狼", hp: 2, speed: 38, radius: 11 }),
@@ -37,3 +37,11 @@ export const SORTIE = Object.freeze({
     guardTriggerRadius: 102,
   }),
 });
+
+/** Missing snapshots use legacy Lv1; present snapshots must be complete. */
+export function isValidSortieSkillLevels(levels) {
+  return levels === undefined || (levels !== null && typeof levels === "object" &&
+    !Array.isArray(levels) && Object.keys(levels).length === SORTIE.skills.options.length &&
+    SORTIE.skills.options.every((id) => Object.hasOwn(levels, id) &&
+      Number.isInteger(levels[id]) && levels[id] >= 1 && levels[id] <= 2));
+}

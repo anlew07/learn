@@ -291,7 +291,7 @@ function buildHtml(w){
  return '<button data-action="build" data-world="'+w.id+'" data-power="'+id+'">'+
  esc(power.name)+(equipped?' · 升Lv'+(equipped.lv+1):'')+
  '<small style="display:block;color:#91a9bd">'+(power.kind==="clear"?"清潮":power.kind==="defense"?"减损":"资源")+'</small>'+
- (run.autoAdvance===true&&w.id==="lingzai"?'<small class="build-counter-hint">'+(SORTIE.skills.options.includes(id)?"实时排险：觉醒时优先使用；升级效果待接入":"实时排险暂未接入此战技")+'</small>':"")+
+ (run.autoAdvance===true&&w.id==="lingzai"?'<small class="build-counter-hint">'+(id==="thunder"?"实时排险：Lv2 雷击会跳跃命中附近第二名敌人":id==="rune"?"实时排险：Lv2 护盾可额外抵挡1次伤害":"实时排险暂未接入此战技")+'</small>':"")+
  (ATTACK_PATTERNS[id]?'<small class="build-counter-hint">克制：'+
  esc(counteredEliteWaveLabels(ATTACK_PATTERNS[id].style).join('、')||'暂无限定敌群')+
  '</small>':'')+
@@ -759,7 +759,7 @@ function restoreEncounterBattle() {
  if(!pending){encounterBattle=null;return {ok:true};}
  const restored=replaySortieProgress(
   pending.seed,pending.danger,pending.actions,pending.forgeLevel,pending.missionId,
-  "auto",pending.combatLevel??1
+  "auto",pending.combatLevel??1,pending.skillLevels
  );
  if(!restored.ok)return restored;
  encounterBattle=restored.battle;
@@ -790,6 +790,10 @@ function encounterInput() {
  if(length>1){x/=length;y/=length;}
  return {x,y};
 }
+function encounterSkillLabel(battle) {
+ const name=battle.skillId==="rune"?"聚灵阵纹":battle.skillId==="thunder"?"驭雷符":"等待觉醒";
+ return battle.skillLevels?.[battle.skillId]===2?name+" Lv2":name;
+}
 function encounterHtml() {
  const pending=run.pendingEncounter;
  const battle=encounterBattle;
@@ -799,8 +803,7 @@ function encounterHtml() {
  const skillChoice=battle.skillChoicePending&&!automatic;
  const missionView=getEncounterMissionView(battle.mission,battle.tick,SORTIE.mission.rewardStones);
  const missionId=battle.mission?.id==="salvage"?"salvage":"safe";
- const powerName=battle.skillId==="rune"?"聚灵阵纹":
-  battle.skillId==="thunder"?"驭雷符":"等待觉醒";
+ const powerName=encounterSkillLabel(battle);
  return '<main class="encounter-screen" data-mission="'+missionId+'" data-encounter-screen aria-label="灵灾实时遭遇">'+
   '<header class="encounter-top"><div><small>'+(automatic?"分身自主排险 · "+AUTO_ENCOUNTER_SPEED+"×":"本源意识 · 正式世界遭遇")+'</small><strong>灵灾 · 第'+pending.day+'日排险</strong></div>'+
   '<span class="encounter-state">'+(run.paused?(skillChoice?"战技选择":"战斗暂停"):(automatic?"自动战斗":"意识接管"))+'</span></header>'+
@@ -830,7 +833,7 @@ function encounterHtml() {
    '<small>战斗暂停 · 第'+remaining+'秒</small><h2 id="encounter-choice-title">战技觉醒</h2>'+
    '<p>选择本场携带的战技。普通攻击仍会自动进行。</p>'+
    '<button data-action="encounter-skill" data-skill="thunder"><b>驭雷符</b><small>自动索敌雷击，偏进攻</small></button>'+
-   '<button data-action="encounter-skill" data-skill="rune"><b>聚灵阵纹</b><small>获得一次护盾，偏防御</small></button>'+
+   '<button data-action="encounter-skill" data-skill="rune"><b>聚灵阵纹</b><small>每轮护盾抵挡'+(battle.skillLevels?.rune===2?2:1)+'次伤害，偏防御</small></button>'+
    '</section></div>':"")+
   '</main>';
 }
@@ -902,7 +905,7 @@ function startEncounterLoop() {
   if(defeated)defeated.textContent=String(encounterBattle.defeated);
   if(shards)shards.textContent=String(encounterBattle.collectedShards);
   const skill=app.querySelector("[data-encounter-skill]");
-  if(automatic&&skill)skill.textContent=encounterBattle.skillId==="rune"?"聚灵阵纹":encounterBattle.skillId==="thunder"?"驭雷符":"等待觉醒";
+  if(automatic&&skill)skill.textContent=encounterSkillLabel(encounterBattle);
   const missionView=getEncounterMissionView(encounterBattle.mission,encounterBattle.tick,SORTIE.mission.rewardStones);
   const objective=app.querySelector("[data-encounter-objective]");
   if(objective&&missionView){

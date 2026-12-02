@@ -4,9 +4,16 @@ import { stepSortie, chooseSortieSkill } from "./sortie-sim.js";
 
 export const AUTO_ENCOUNTER_SPEED = 4;
 
-/** Only powers with an implemented real-time effect can constrain AI choice.
- * No new damage, cooldown, levels, or combinations are invented here.
- */
+/** Only implemented real-time powers constrain AI choice; owned levels are snapshotted separately. */
+export function getAutoEncounterSkillLevels(build) {
+  const owned = [...(build?.attack || []), ...(build?.support || [])];
+  return Object.fromEntries(SORTIE.skills.options.map((id) => {
+    const power = owned.find((item) => item?.id === id);
+    const level = Number.isInteger(power?.lv) && power.lv >= 1 && power.lv <= 2 ? power.lv : 1;
+    return [id, level];
+  }));
+}
+
 export function getOwnedAutoEncounterSkills(build) {
   const owned = [...(build?.attack || []), ...(build?.support || [])];
   return SORTIE.skills.options.filter((id) => owned.some((power) =>

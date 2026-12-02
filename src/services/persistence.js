@@ -1,5 +1,6 @@
 import { getMany, setMany } from "idb-keyval";
 import { LEGACY_DOCTRINES } from "../config/legacy-doctrines.js";
+import { isValidSortieSkillLevels } from "../config/sortie-data.js";
 
 const LEGACY_IDS = new Set(LEGACY_DOCTRINES.map((item) => item.id));
 
@@ -98,6 +99,7 @@ function isValidPendingEncounter(pending, day) {
     pending.forgeLevel > 1 ||
     (pending.combatLevel !== undefined &&
       (!Number.isInteger(pending.combatLevel) || pending.combatLevel < 1 || pending.combatLevel > 4)) ||
+    !isValidSortieSkillLevels(pending.skillLevels) ||
     !["safe", "salvage"].includes(pending.missionId) ||
     typeof pending.reason !== "string" ||
     !["choice", "player", "ai"].includes(pending.controller) ||

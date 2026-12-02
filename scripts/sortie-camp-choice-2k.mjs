@@ -63,24 +63,24 @@ export async function openCampChoiceSandbox() {
     );
     replace(
       "src/systems/sortie-trace.js",
-      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1) {',
-      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1, prepHp = 0) {',
+      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1, skillLevels) {',
+      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1, skillLevels, prepHp = 0) {',
     );
     replace(
       "src/systems/sortie-trace.js",
-      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel });",
-      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel }, prepHp);",
+      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel, skillLevels });",
+      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel, skillLevels }, prepHp);",
     );
     replace(
       "src/engine.js",
-      "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel);",
+      "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel,skillLevels);",
       [
         "var prep=s.sortieCamp?.prepared;",
         "if(prep&&(!Number.isInteger(prep.charges)||prep.charges<0||prep.charges>1||",
         "  prep.cost!==3||prep.hpBonus!==2||typeof prep.operationId!==\"string\"))",
         "  return {ok:false,error:\"战前准备试验状态非法\"};",
         "var prepHp=prep?.charges===1?2:0;",
-        "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel,prepHp);",
+        "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel,skillLevels,prepHp);",
       ].join("\n"),
     );
     replace(
