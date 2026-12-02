@@ -12,9 +12,13 @@ test("learned rune survives automatic battle restore", async ({ page }) => {
     const world = Engine.byId(run, "lingzai");
     world.strategy = "clear";
     world.build.pending = { id: "fixture-build", options: ["rune"], due: 2 };
-    if (!Engine.chooseBuild(run, "lingzai", "rune", false).ok) {\n      throw new Error("build failed");\n    }
+    if (!Engine.chooseBuild(run, "lingzai", "rune", false).ok) {
+      throw new Error("build failed");
+    }
     world.build.pending = { id: "fixture-build-level-up", options: ["rune"], due: 3 };
-    if (!Engine.chooseBuild(run, "lingzai", "rune", false).ok) {\n      throw new Error("level up failed");\n    }
+    if (!Engine.chooseBuild(run, "lingzai", "rune", false).ok) {
+      throw new Error("level up failed");
+    }
     run.autoAdvance = true;
     run.paused = true;
     run.onboardingFocus = true;
