@@ -759,7 +759,7 @@ function restoreEncounterBattle() {
  if(!pending){encounterBattle=null;return {ok:true};}
  const restored=replaySortieProgress(
   pending.seed,pending.danger,pending.actions,pending.forgeLevel,pending.missionId,
-  "auto",pending.combatLevel??1
+  "auto",pending.combatLevel??1,pending.skillLevels
  );
  if(!restored.ok)return restored;
  encounterBattle=restored.battle;
