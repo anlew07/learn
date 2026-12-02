@@ -257,7 +257,7 @@ export function castSortieSkill(battle) {
     battle.runeNextTick =
       battle.tick + Math.round(SORTIE.skills.runeRechargeSeconds * SORTIE.ticksPerSecond);
     battle.runeShield = SORTIE.skills.runeChargesByLevel[battle.skillLevels.rune] ?? 1;
-    return { ok: true, skillId: "rune", shield: 1 };
+    return { ok: true, skillId: "rune", shield: battle.runeShield };
   }
   return { ok: false, error: "尚未选择战技" };
 }
