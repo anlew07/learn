@@ -232,22 +232,22 @@ export function castSortieSkill(battle) {
     if (battle.tick < battle.thunderNextTick) {
       return { ok: false, error: "驭雷符仍在冷却" };
     }
-    const target = battle.enemies
+    const targets = battle.enemies
       .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
-      .filter(({ enemy, range }) =>
-        enemy.hp > 0 && range <= SORTIE.skills.thunderRange,
-      )
-      .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)[0];
-    if (!target) return { ok: false, error: "攻击范围内没有目标" };
+      .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
+      .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)
+      .slice(0, SORTIE.skills.thunderTargetsByLevel[battle.skillLevels.thunder] ?? SORTIE.skills.thunderTargets)
+      .map(({ enemy }) => enemy);
+    if (!targets.length) return { ok: false, error: "攻击范围内没有目标" };
 
     battle.thunderNextTick =
       battle.tick + Math.round(SORTIE.skills.thunderCooldownSeconds * SORTIE.ticksPerSecond);
-    battle.flashTargets = [{ x: target.enemy.x, y: target.enemy.y }];
+    battle.flashTargets = targets.map(({ x, y }) => ({ x, y }));
     battle.flashUntil = battle.tick + 15;
-    battle.thunderHits++;
-    damageEnemy(battle, target.enemy, SORTIE.skills.thunderDamage);
+    battle.thunderHits += targets.length;
+    for (const enemy of targets) damageEnemy(battle, enemy, SORTIE.skills.thunderDamage);
     battle.enemies = battle.enemies.filter((enemy) => enemy.hp > 0);
-    return { ok: true, skillId: "thunder", targets: 1 };
+    return { ok: true, skillId: "thunder", targets: targets.length };
   }
   if (battle.skillId === "rune") {
     if (battle.runeShield > 0) return { ok: false, error: "护盾尚未消耗" };
