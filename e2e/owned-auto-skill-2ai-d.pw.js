@@ -28,7 +28,9 @@ test("learned rune survives automatic battle restore", async ({ page }) => {
   expect(preview).toMatchObject({ ok: true, actionId: "fight" });
   await page.reload();
   await page.locator('[data-action="step"]').tap();
-  await expect(page.locator("[data-encounter-skill]")).toHaveText("聚灵阵纹 Lv2", { timeout: 15_000 });
+  await expect(page.locator("[data-encounter-skill]")).toHaveText("聚灵阵纹 Lv2", {
+    timeout: 15_000,
+  });
   await expect(page.locator("[data-encounter-joystick]")).toHaveCount(0);
   await page.locator('[data-action="encounter-toggle"]').tap();
   await expect.poll(async () => (await getSavedState(page)).run.paused).toBe(true);
