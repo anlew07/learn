@@ -1,11 +1,20 @@
 import { SORTIE } from "../config/sortie-data.js";
-import { getAutonomousEncounterDecision } from "./encounter-controller.js";
+import { getAutonomousEncounterDecision, chooseAutonomousEncounterSkill } from "./encounter-controller.js";
 import { stepSortie, chooseSortieSkill } from "./sortie-sim.js";
 
 export const AUTO_ENCOUNTER_SPEED = 4;
 
+/** Only powers with an implemented real-time effect can constrain AI choice.
+ * No new damage, cooldown, levels, or combinations are invented here.
+ */
+export function getOwnedAutoEncounterSkills(build) {
+  const owned = [...(build?.attack || []), ...(build?.support || [])];
+  return SORTIE.skills.options.filter((id) => owned.some((power) =>
+    power?.id === id && Number.isInteger(power.lv) && power.lv >= 1 && power.lv <= 2));
+}
+
 /** Advance the same authoritative simulation one decision per tick. */
-export function advanceAutoEncounter(battle, actions, elapsedMs) {
+export function advanceAutoEncounter(battle, actions, elapsedMs, ownedSkills = []) {
   if (battle.outcome !== "running" || !Number.isFinite(elapsedMs) || elapsedMs < 0) return battle;
   const tickMs = 1000 / SORTIE.ticksPerSecond;
   battle.remainderMs += Math.min(elapsedMs, 50) * AUTO_ENCOUNTER_SPEED;
@@ -13,6 +22,9 @@ export function advanceAutoEncounter(battle, actions, elapsedMs) {
   battle.remainderMs -= ticks * tickMs;
   for (let index = 0; index < ticks && battle.outcome === "running"; index++) {
     const decision = getAutonomousEncounterDecision(battle);
+    if (battle.skillChoicePending && ownedSkills.length) {
+      decision.skillId = chooseAutonomousEncounterSkill(battle, ownedSkills);
+    }
     if (decision.skillId) {
       const result = chooseSortieSkill(battle, decision.skillId);
       if (!result.ok) throw new Error(result.error);
