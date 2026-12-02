@@ -34,7 +34,12 @@ export function createSortie(seed = "lingzai-demo", danger = 0, forgeLevel = 0, 
   if (!Number.isInteger(combatLevel) || combatLevel < 1 || combatLevel > 4) {
     throw new Error("Invalid combat level");
   }
-  const skillLevels = Object.fromEntries(SORTIE.skills.options.map((id) => {\n    const level = options?.skillLevels?.[id] ?? 1;\n    if (!Number.isInteger(level) || level < 1 || level > 2) throw new Error("Invalid skill level");\n    return [id, level];\n  }));\n  const safeDanger = clamp(Number.isFinite(danger) ? danger : 0, 0, 100);
+  const skillLevels = Object.fromEntries(SORTIE.skills.options.map((id) => {
+    const level = options?.skillLevels?.[id] ?? 1;
+    if (!Number.isInteger(level) || level < 1 || level > 2) throw new Error("Invalid skill level");
+    return [id, level];
+  }));
+  const safeDanger = clamp(Number.isFinite(danger) ? danger : 0, 0, 100);
   if (!Number.isInteger(forgeLevel) || forgeLevel < 0 ||
     forgeLevel > SORTIE.forge.maxLevel) throw new Error("Invalid forge level");
   return {
