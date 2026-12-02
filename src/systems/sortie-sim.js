@@ -34,12 +34,12 @@ export function createSortie(seed = "lingzai-demo", danger = 0, forgeLevel = 0, 
   if (!Number.isInteger(combatLevel) || combatLevel < 1 || combatLevel > 4) {
     throw new Error("Invalid combat level");
   }
-  const safeDanger = clamp(Number.isFinite(danger) ? danger : 0, 0, 100);
+  const skillLevels = Object.fromEntries(SORTIE.skills.options.map((id) => {\n    const level = options?.skillLevels?.[id] ?? 1;\n    if (!Number.isInteger(level) || level < 1 || level > 2) throw new Error("Invalid skill level");\n    return [id, level];\n  }));\n  const safeDanger = clamp(Number.isFinite(danger) ? danger : 0, 0, 100);
   if (!Number.isInteger(forgeLevel) || forgeLevel < 0 ||
     forgeLevel > SORTIE.forge.maxLevel) throw new Error("Invalid forge level");
   return {
     seed: String(seed), rng: hashSeed(seed), danger: safeDanger, tick: 0, remainderMs: 0,
-    skillReleaseMode, combatLevel,
+    skillReleaseMode, combatLevel, skillLevels,
     maxHp: SORTIE.player.hp + combatLevel - 1,
     forgeLevel, weaponDamage: SORTIE.weapon.damage + forgeLevel * SORTIE.forge.damageBonus,
     hero: { x: SORTIE.player.x, y: SORTIE.player.y, hp: SORTIE.player.hp + combatLevel - 1, invulnerable: 0 },
@@ -128,7 +128,7 @@ function applySkillEffects(battle) {
       .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
       .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
       .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)
-      .slice(0, SORTIE.skills.thunderTargets)
+      .slice(0, SORTIE.skills.thunderTargetsByLevel[battle.skillLevels.thunder] ?? SORTIE.skills.thunderTargets)
       .map(({ enemy }) => enemy);
     if (targets.length) {
       battle.flashTargets = targets.map(({ x, y }) => ({ x, y }));
@@ -142,7 +142,7 @@ function applySkillEffects(battle) {
     battle.runeNextTick += Math.round(
       SORTIE.skills.runeRechargeSeconds * SORTIE.ticksPerSecond,
     );
-    battle.runeShield = 1;
+    battle.runeShield = SORTIE.skills.runeChargesByLevel[battle.skillLevels.rune] ?? 1;
   }
 }
 
