@@ -14,7 +14,7 @@ export const SORTIE = Object.freeze({
   }),
   skills: Object.freeze({
     choiceSeconds: 25, options: Object.freeze(["thunder", "rune"]),
-    thunderCooldownSeconds: 4, thunderRange: 136, thunderTargets: 1, thunderTargetsByLevel: Object.freeze({ 1: 1, 2: 2 }), thunderDamage: 1,
+    thunderCooldownSeconds: 4, thunderRange: 136, thunderTargets: 1, thunderTargetsByLevel: Object.freeze({ 1: 1, 2: 2 }), thunderChainRadius: 84, thunderDamage: 1,
     runeRechargeSeconds: 25, runeChargesByLevel: Object.freeze({ 1: 1, 2: 2 }),
   }),
   enemies: Object.freeze({
