@@ -10,7 +10,7 @@ import { SORTIE } from "./config/sortie-data.js";
 import { stepSortie, advanceSortie, chooseSortieSkill, retreatSortie, DURATION_TICKS } from "./systems/sortie-sim.js";
 import { replaySortieProgress } from "./systems/sortie-trace.js";
 import { getAutonomousEncounterDecision } from "./systems/encounter-controller.js";
-import { advanceAutoEncounter, isAutoEncounter, AUTO_ENCOUNTER_SPEED } from "./systems/auto-encounter.js";
+import { advanceAutoEncounter, isAutoEncounter, AUTO_ENCOUNTER_SPEED, getOwnedAutoEncounterSkills } from "./systems/auto-encounter.js";
 import { drawSortie } from "./ui/sortie-stage.js";
 import { getStageView } from "./presentation/stage-view.js";
 import { getCombatNextStep } from "./presentation/combat-next-step.js";
@@ -291,10 +291,11 @@ function buildHtml(w){
  return '<button data-action="build" data-world="'+w.id+'" data-power="'+id+'">'+
  esc(power.name)+(equipped?' · 升Lv'+(equipped.lv+1):'')+
  '<small style="display:block;color:#91a9bd">'+(power.kind==="clear"?"清潮":power.kind==="defense"?"减损":"资源")+'</small>'+
+ (run.autoAdvance===true&&w.id==="lingzai"?'<small class="build-counter-hint">'+(SORTIE.skills.options.includes(id)?"实时排险：觉醒时优先使用；升级效果待接入":"实时排险暂未接入此战技")+'</small>':"")+
  (ATTACK_PATTERNS[id]?'<small class="build-counter-hint">克制：'+
  esc(counteredEliteWaveLabels(ATTACK_PATTERNS[id].style).join('、')||'暂无限定敌群')+
  '</small>':'')+
- (canEvolve?'<small class="success-text">✦ 选择后进化</small>':'')+
+ (canEvolve?'<small class="success-text">✦ 选择后进化'+(run.autoAdvance===true&&w.id==="lingzai"?"（实时排险尚未接入进化）":"")+'</small>':'')+
  '</button>';
  }).join("")+'</div></section>';
 }
@@ -876,6 +877,7 @@ function startEncounterLoop() {
  if(encounterFrameId||!run?.pendingEncounter||(!automatic&&run.pendingEncounter.controller!=="player")||
   commandBusy||run.paused||document.hidden||!session.isOwner||!encounterBattle||
   encounterBattle.outcome!=="running"||(!automatic&&encounterBattle.skillChoicePending)||saveError)return;
+ const ownedSkills=automatic?getOwnedAutoEncounterSkills(Engine.byId(run,"lingzai")?.build):[];
  const frame=(now)=>{
   encounterFrameId=0;
   if(!run?.pendingEncounter||(!isAutoEncounter(run)&&run.pendingEncounter.controller!=="player")||
@@ -884,7 +886,7 @@ function startEncounterLoop() {
   const elapsed=Math.min(50,Math.max(0,now-encounterLastFrame));
   encounterLastFrame=now;
   if(automatic){
-   try{advanceAutoEncounter(encounterBattle,run.pendingEncounter.actions,elapsed);}
+   try{advanceAutoEncounter(encounterBattle,run.pendingEncounter.actions,elapsed,ownedSkills);}
    catch(error){run.paused=true;run.pendingEncounter.error=String(error.message||error);stopEncounterLoop();queueSave();render();return;}
   }else advanceSortie(encounterBattle,encounterInput(),elapsed,(_battle,input)=>{
    run.pendingEncounter.actions.push(["tick",input.x,input.y]);
