@@ -186,12 +186,16 @@ function advanceEnemies(battle) {
   }
 }
 function selectThunderTargets(battle) {
-  const maxTargets = SORTIE.skills.thunderTargetsByLevel[battle.skillLevels.thunder] ??
-    SORTIE.skills.thunderTargets;
-  const primary = battle.enemies
+  const inRange = battle.enemies
     .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
     .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
-    .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)[0]?.enemy;
+    .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id);
+  // Preserve the legacy base-target configuration (also used by 2H experiments).
+  if (battle.skillLevels.thunder === 1) {
+    return inRange.slice(0, SORTIE.skills.thunderTargets).map(({ enemy }) => enemy);
+  }
+  const maxTargets = SORTIE.skills.thunderTargetsByLevel[2];
+  const primary = inRange[0]?.enemy;
   if (!primary) return [];
   const targets = [primary];
   if (maxTargets > 1) {
