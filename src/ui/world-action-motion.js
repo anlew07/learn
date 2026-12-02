@@ -113,3 +113,10 @@ export function getWorldActionMotion(activity, frame = 0, paused = false, hasEnc
     pulse: false, strike: false, paused: false,
   };
 }
+
+/** Fit a single settled action reenactment into the current foreground day. */
+export function getDailyActionReplayFrame(activity, percent) {
+  const finalFrame = { training: 47, gathering: 95, exploring: 111, rescuing: 111 }[activity];
+  if (finalFrame === undefined || !Number.isFinite(percent)) return null;
+  return Math.floor(finalFrame * Math.max(0, Math.min(100, percent)) / 100);
+}
