@@ -93,6 +93,7 @@ export function replaySortieProgress(
   missionId = "safe",
   skillReleaseMode = "auto",
   combatLevel = 1,
+  skillLevels,
 ) {
   if (!Number.isInteger(forgeLevel) || forgeLevel < 0 || forgeLevel > 1) {
     return { ok: false, error: "护灵剑台状态不合法" };
@@ -109,6 +110,7 @@ export function replaySortieProgress(
   const battle = createSortie(seed, danger, forgeLevel, missionId, {
     skillReleaseMode,
     combatLevel,
+    skillLevels,
   });
   return replayActions(battle, actions, false);
 }
