@@ -9,9 +9,10 @@ describe("2AI-C real daily action feedback", () => {
     for (let seed = 0; seed < 30; seed++) {
       const run = Engine.fresh("daily-2ai-" + seed, 1, true, "", 0);
       run.autoAdvance = true;
+      Engine.byId(run, "lingzai").strategy = ["growth", "rescue", "clear"][seed % 3];
       for (let day = 0; day < 4 && run.active; day++) {
-        const before = captureDailyActionStart(run);
         const original = JSON.stringify(run);
+        const before = captureDailyActionStart(run);
         expect(JSON.stringify(run)).toBe(original);
         const expected = JSON.parse(original);
         expect(Engine.step(run).ok).toBe(true);
