@@ -1,7 +1,7 @@
 
 import { paintWorldSceneDetails } from "./world-scene-details.js";
 import { paintRecentEncounter } from "./world-encounter-paint.js";
-import { getWorldActionMotion } from "./world-action-motion.js";
+import { getWorldActionMotion, getDailyActionReplayFrame } from "./world-action-motion.js";
 import { paintWorldArchitecture, paintWorldSkyDetails, paintWorldForeground } from "./pixel-biomes.js";
 import heroUrl from "../assets/original/clone-cultivator.svg";
 import foeUrl from "../assets/original/rift-beast.svg";
@@ -349,19 +349,26 @@ function environment(ctx, view, frame, repaint) {
   }
 }
 function paintActivityCue(ctx, activity, motion) {
-  // Existing static markers already identify training, gathering and rescue.
-  // Exploration gets one scan pulse at the real landmark the hero approaches.
-  if (activity !== "exploring" || motion.paused || !motion.interacting) return;
-  sparkle(ctx, 229, 119, "#dfc787");
-  rect(ctx, "#dfc787", 225, 126, 12, 2);
+  if (motion.paused || !motion.interacting) return;
+  if (activity === "exploring") {
+    sparkle(ctx, 229, 119, "#dfc787");
+    rect(ctx, "#dfc787", 225, 126, 12, 2);
+  } else if (activity === "training") {
+    sparkle(ctx, 151, 118, "#8edac7");
+    sparkle(ctx, 169, 129, "#a7e4ca");
+  } else if (activity === "gathering") {
+    sparkle(ctx, 66, 152, "#edc78a");
+  } else if (activity === "rescuing") {
+    sparkle(ctx, 236, 112, "#a7e4ca");
+  }
 }
 
-function characters(ctx, view, frame, repaint) {
+function characters(ctx, view, frame, repaint, actionFrame = frame) {
   const scene = view.scene;
   const art = worldSprites[view.worldId] || worldSprites.lingzai;
   if (scene?.phase === "lost") return;
   const activity = scene?.activity || "observing";
-  const motion = getWorldActionMotion(activity, frame, view.paused, Boolean(view.encounter));
+  const motion = getWorldActionMotion(activity, actionFrame, view.paused, Boolean(view.encounter));
   const bob = motion.bob;
   const ambientBob = view.paused ? 0 : Math.floor(frame / 14) % 2;
   const baseX = (
@@ -412,13 +419,17 @@ export function paintPixelStage(canvas, view, frame = 0) {
     if (canvas.isConnected) paintPixelStage(canvas, view, frame);
   };
   const upperHeight = canvas.height - MAP_HEIGHT;
-  const daylight = canvas.closest(".stage-window")?.dataset.timePhase || "morning";
+  const stage = canvas.closest(".stage-window");
+  const daylight = stage?.dataset.timePhase || "morning";
+  const activity = stage?.dataset.dailyActivity;
+  const replayFrame = getDailyActionReplayFrame(activity, Number(stage?.dataset.dayProgress));
+  const sceneView = replayFrame === null ? view : { ...view, scene: { ...view.scene, activity } };
   pixelSky(ctx, view, upperHeight, frame, daylight);
   ctx.save();
   ctx.translate(0, upperHeight);
   environment(ctx, view, frame, repaint);
-  paintWorldSceneDetails(ctx, view, frame);
-  characters(ctx, view, frame, repaint);
+  paintWorldSceneDetails(ctx, sceneView, replayFrame ?? frame);
+  characters(ctx, sceneView, frame, repaint, replayFrame ?? frame);
   const spriteNames = worldSprites[view.worldId] || worldSprites.lingzai;
   paintRecentEncounter(ctx, view.encounter, frame, (x, y, width, height) => {
     sprite(ctx, spriteNames.foe, x, y, width, height, repaint);

@@ -17,6 +17,7 @@ import { getCombatNextStep } from "./presentation/combat-next-step.js";
 import { getEncounterMissionResult, getEncounterMissionView } from "./presentation/encounter-mission.js";
 import { getEncounterAidView } from "./presentation/encounter-aid.js";
 import { getAutomaticBattleFeedback } from "./presentation/automatic-battle-feedback.js";
+import { captureDailyActionStart, settleDailyActionFeedback, getDailyActionFeedback } from "./presentation/daily-action-feedback.js";
 import { DAY_DURATION_MS, readDayProgress } from "./presentation/day-progress.js";
 import { nextNewDecision, pendingDecisions } from "./presentation/decision-attention.js";
 import { startPixelStage, stopPixelStage } from "./ui/pixel-stage.js";
@@ -38,6 +39,7 @@ const isDebug = new URLSearchParams(location.search).has("debug");
 let run = null, profile = {runCount:0,worldsSaved:0,shards:0,legacyUnlocks:[],activeLegacyId:""}, tab = isDebug ? "world" : "scene", tickStarted = performance.now();
 let sceneWorldId = "lingzai", scenePanel = "", infoPage = "";
 let tickHeldMs = 0;
+let dailyActionReceipt = null;
 let encounterBattle = null;
 let encounterFrameId = 0;
 let encounterLastFrame = null;
@@ -592,7 +594,7 @@ function updateDayClock(now=performance.now()) {
  const state=stage.querySelector("[data-stage-time-label]");
  if(state)state.textContent=label+" · "+(run.paused?"已暂停":"自动进行中");
  const window=stage.querySelector(".stage-window");
- if(window)window.dataset.timePhase=phase;
+ if(window){window.dataset.timePhase=phase;window.dataset.dayProgress=String(percent);}
 }
 function pauseForDecision(existingKeys = new Set()) {
  if(!session.isOwner || !run?.active)return false;
@@ -944,6 +946,7 @@ async function commitEncounterResult(alreadyBusy=false) {
  const autoContinue=isAutoEncounter(run)&&!run.paused;
  const previousKeys=new Set(pendingDecisions(run).map(item=>item.key));
  const pendingId=run.pendingEncounter.id;
+ const dailyBefore=captureDailyActionStart(run);
  const result=Engine.settleEncounter(run,{sortieId:pendingId});
  if(!result.ok){
   run.paused=true;
@@ -966,6 +969,7 @@ async function commitEncounterResult(alreadyBusy=false) {
   await saveRepository.enqueueSave(nextRun,nextProfile);
   const allowResume=autoContinue&&!run.paused;
   run=nextRun;profile=nextProfile;encounterBattle=null;
+  dailyActionReceipt=settleDailyActionFeedback(dailyBefore,run);
   saveError=false;
   tab="scene";infoPage="";sceneWorldId="lingzai";
   const interrupted=pauseForDecision(previousKeys);
@@ -1155,17 +1159,19 @@ function sceneHtml() {
  const pending = view.pendingCount > 0;
  const statusText = view.paused ? "已暂停" : "自动进行中";
  const battleFeedback=getAutomaticBattleFeedback(run,Engine.byId(run,view.worldId));
+ const dailyFeedback=!saveError&&!battleFeedback&&!view.progression?getDailyActionFeedback(run,Engine.byId(run,view.worldId),dailyActionReceipt):null;
  const feedback=battleFeedback&&!view.progression?battleFeedback:null;
- const showOpeningHint=inQuickStart()&&!feedback&&!view.progression;
- const actionMarker = view.progression?.marker ?? feedback?.marker ?? (view.encounter ? "昨日战报" :
+ const actionFeedback=feedback||dailyFeedback;
+ const showOpeningHint=inQuickStart()&&!actionFeedback&&!view.progression;
+ const actionMarker = view.progression?.marker ?? actionFeedback?.marker ?? (view.encounter ? "昨日战报" :
    view.recentAction?.label ?? (view.statusCode === "running" ? "尚未行动" : "世界状态"));
- const actionText = view.progression?.shortText ?? feedback?.shortText ?? (view.encounter ?
+ const actionText = view.progression?.shortText ?? actionFeedback?.shortText ?? (view.encounter ?
    "击退 " + view.encounter.defeated + "/" + view.encounter.encountered +
      (view.tacticResult ? " · 支援 +" + view.tacticResult.extraDefeated +
        " · 危机 −" + n(view.tacticResult.dangerRelief) : "") :
    view.recentAction?.text ??
      (view.statusCode === "running" ? "分身待命 · 继续模拟推进" : view.status));
- const canvasSummary = view.progression?.announcement ?? feedback?.description ?? (view.encounter ? "上日交战回顾" :
+ const canvasSummary = view.progression?.announcement ?? actionFeedback?.description ?? (view.encounter ? "上日交战回顾" :
    view.recentAction ? view.recentAction.label + " · " + view.recentAction.text :
      (view.statusCode === "running" ? "等待自动行动" : view.status));
  return '<main class="stage-game" data-stage-phase="'+esc(view.scene.phase)+'" aria-label="固定游戏主屏" data-game-stage>'+
@@ -1196,13 +1202,13 @@ function sceneHtml() {
    '<span class="stage-world-info"><b>'+esc(w.title)+'</b><span class="stage-world-indicator">'+
    (view.paused?'继续后同步行动':'正在同步行动')+'</span></span></button>').join(""))+
   '</nav>'+
-  '<section class="stage-window" data-time-phase="morning" aria-label="像素世界现场">'+
+  '<section class="stage-window" data-time-phase="morning" data-day-progress="0"'+(dailyFeedback?' data-daily-activity="'+esc(dailyFeedback.activity)+'"':'')+' aria-label="像素世界现场">'+
   '<canvas data-stage-canvas width="320" height="208" role="img" aria-label="'+
   esc(view.title+'像素场景：'+canvasSummary+',危机压力'+view.danger+'%')+'"></canvas>'+
   '<div class="stage-daylight" aria-hidden="true"></div>'+
   '<div class="stage-caption"><small>当前世界 · WORLD</small><b>'+esc(view.title)+'</b><span>Lv'+view.level+' · '+esc(view.status)+' · 剩余'+view.deadline+'天</span></div>'+
   '<div class="stage-scene-status" data-scene-phase="'+esc(view.scene.phase)+'"><span class="stage-status-dot"></span>'+esc(view.scene.summary)+'</div>'+
-  '<div class="stage-action-line'+(showOpeningHint?' stage-onboarding-hint':'')+(view.progression?' stage-progression-feedback':'')+(feedback?' stage-auto-battle-feedback':'')+'" aria-live="polite" aria-label="'+esc(view.progression?.announcement||feedback?.description||"世界状态与当前行动")+'"'+(view.progression?' data-world-progression title="'+esc(view.progression.announcement)+'"':'')+(feedback?' data-auto-battle-feedback title="'+esc(feedback.description)+'"':'')+'>'+
+  '<div class="stage-action-line'+(showOpeningHint?' stage-onboarding-hint':'')+(view.progression?' stage-progression-feedback':'')+(actionFeedback?' stage-auto-battle-feedback':'')+'" aria-live="polite" aria-label="'+esc(view.progression?.announcement||actionFeedback?.description||"世界状态与当前行动")+'"'+(view.progression?' data-world-progression title="'+esc(view.progression.announcement)+'"':'')+(feedback?' data-auto-battle-feedback title="'+esc(feedback.description)+'"':'')+(dailyFeedback?' data-daily-action-feedback title="'+esc(dailyFeedback.description)+'"':'')+'>'+
   '<span class="stage-action-marker">'+esc(actionMarker)+'</span><span class="stage-action-text">'+
   esc(showOpeningHint?getOpeningBrief(profile).stageHint:actionText)+'</span>'+
   ((feedback||((view.encounter||(view.worldId==="lingzai"&&run.lastEncounter?.day===run.day-1))&&!inQuickStart()))?
@@ -1360,6 +1366,7 @@ function confirmNew(mode="full"){
  profile=mergeProfileSecrets(profile,run);
  const seed=Date.now().toString(36)+"-"+Math.floor(Math.random()*100000);
  const waves=document.querySelector("#waves-enabled")?.checked??run?.waves??true;
+ dailyActionReceipt=null;
  run=Engine.fresh(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
  run.autoAdvance=!isDebug;
  run.onboardingFocus=mode==="focus"&&profile.runCount===0;
@@ -1520,7 +1527,10 @@ function handleClick(target){
  if(action==="step"){
   if(beginEncounterBeforeStep())return;
   const previous=new Set(pendingDecisions(run).map(item=>item.key));
-  const result=Engine.step(run);resetDayClock();pauseForDecision(previous);
+  const dailyBefore=captureDailyActionStart(run);
+  const result=Engine.step(run);
+  dailyActionReceipt=result.ok?settleDailyActionFeedback(dailyBefore,run):null;
+  resetDayClock();pauseForDecision(previous);
   if(!run.active)reward();queueSave();render();if(!result.ok)report(result.error);return;
  }
  if(action==="retreat"){
@@ -1664,7 +1674,9 @@ setInterval(()=>{
   resetDayClock(now);
   if(beginEncounterBeforeStep())return;
   const previous=new Set(pendingDecisions(run).map(item=>item.key));
+  const dailyBefore=captureDailyActionStart(run);
   const result=Engine.step(run);
+  dailyActionReceipt=result.ok?settleDailyActionFeedback(dailyBefore,run):null;
   if(!result.ok)run.paused=true;
   pauseForDecision(previous);
   if(!run.active)reward();
@@ -1674,6 +1686,7 @@ setInterval(()=>{
  }
 },300);
 async function claimSession() {
+ dailyActionReceipt=null;
  let resumeAiEncounter=false;
  let settleRecoveredEncounter=false;
  sessionStatus="starting";
