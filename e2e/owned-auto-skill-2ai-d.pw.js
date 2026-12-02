@@ -24,9 +24,7 @@ test("learned rune is used by the automatic battle and restored from its trace",
   await page.locator('[data-action="encounter-toggle"]').tap();
   await expect.poll(async () => (await getSavedState(page)).run.paused).toBe(true);
   const saved = (await getSavedState(page)).run;
-  expect(saved.pendingEncounter.actions.filter((action) => action[0] === "skill")).toEqual([
-    ["skill", "rune"],
-  ]);
+  expect(saved.pendingEncounter.actions.filter((action) => action[0] === "skill")).toEqual([["skill", "rune"]]);
   await page.reload();
   await expect(page.locator("[data-encounter-skill]")).toHaveText("聚灵阵纹");
   await expect(page.locator('[data-action="encounter-toggle"]')).toHaveText("继续战斗");
