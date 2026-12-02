@@ -5,7 +5,7 @@ import { LABELS } from "../config/game-data.js";
  * The engine and its UI share the same cost/eligibility preview.
  */
 export function previewStrategyChange(state, worldId, strategy) {
-  const world = state?.worlds?.find((candidate) => candidate.id === worldId);
+  const world = state?.worlds?.find((candidate) => candidate.id === worldId && candidate.status === "running");
   const cost = state?.day > 3 ? 1 : 0;
   if (!state?.active || !world || world.status !== "running") {
     return { available: false, cost, changed: false, reason: "世界当前不可调整策略" };
