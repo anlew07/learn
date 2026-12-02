@@ -631,6 +631,10 @@ const MultiworldEngine = (function () {
             if(w.threat.progress>=2){w.queuedBoss=true;w.threat.status="awaiting_alpha";log(s,w.id,"巢群外围已肃清，首领挑战即将开启。","major");}
           }else addD(w,-BALANCE.actions.combatDoomReduction);
         }
+        if(formalEncounter&&sortie.outcome==="lost"){
+          w.injuryUntil=Math.max(w.injuryUntil,s.day+3);
+          log(s,w.id,"排险未成，分身受伤3个后续游戏日。","warning");
+        }
         w.lastSortie={
           day:s.day,outcome:sortie.outcome,defeated:sortie.defeated,
           collectedShards:sortie.collectedShards,stones:sortie.stones,
