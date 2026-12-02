@@ -13,6 +13,8 @@ test("learned rune survives automatic battle restore", async ({ page }) => {
     world.strategy = "clear";
     world.build.pending = { id: "fixture-build", options: ["rune"], due: 2 };
     if (!Engine.chooseBuild(run, "lingzai", "rune", false).ok) throw new Error("build failed");
+    world.build.pending = { id: "fixture-build-level-up", options: ["rune"], due: 3 };
+    if (!Engine.chooseBuild(run, "lingzai", "rune", false).ok) throw new Error("level up failed");
     run.autoAdvance = true;
     run.paused = true;
     run.onboardingFocus = true;
@@ -27,6 +29,7 @@ test("learned rune survives automatic battle restore", async ({ page }) => {
   await page.locator('[data-action="encounter-toggle"]').tap();
   await expect.poll(async () => (await getSavedState(page)).run.paused).toBe(true);
   const saved = (await getSavedState(page)).run;
+  expect(saved.pendingEncounter.skillLevels).toEqual({ thunder: 1, rune: 2 });
   const skills = saved.pendingEncounter.actions.filter((action) => action[0] === "skill");
   expect(skills).toEqual([["skill", "rune"]]);
   await page.reload();
