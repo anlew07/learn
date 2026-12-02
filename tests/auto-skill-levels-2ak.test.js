@@ -39,6 +39,18 @@ describe("2AK real-time battle skill levels", () => {
     })).toThrow("Invalid skill level");
   });
 
+  it("accepts legacy replay without a snapshot and rejects corrupt explicit snapshots", () => {
+    const { battle, actions } = play("2ak-legacy-replay", 80, "thunder", 1);
+    const legacy = replaySortieTrace("2ak-legacy-replay", 80, actions);
+    expect(legacy.ok).toBe(true);
+    expect(legacy.battle).toEqual(battle);
+    for (const invalid of [null, [], {}, { thunder: 2 }, { thunder: 3, rune: 1 },
+      { thunder: 1, rune: 1, sword: 2 }, { thunder: "2", rune: 1 }]) {
+      expect(replaySortieProgress("bad", 0, [], 0, "safe", "auto", 1, invalid).ok).toBe(false);
+      expect(replaySortieTrace("bad", 0, [], 0, "safe", "auto", 1, invalid).ok).toBe(false);
+    }
+  });
+
   it("level two thunder chains beyond the hero's own attack range", () => {
     const makeBattle = (level) => {
       const battle = createSortie("2ak-visible-chain-" + level, 0, 0, "safe", {
@@ -50,8 +62,8 @@ describe("2AK real-time battle skill levels", () => {
       battle.skillId = "thunder";
       battle.thunderNextTick = 1;
       battle.enemies = [
-        { id: 1, kind: "wolf", x: 280, y: 104, hp: 2 },
-        { id: 2, kind: "wolf", x: 300, y: 104, hp: 2 },
+        { id: 1, kind: "wolf", x: battle.hero.x + 120, y: battle.hero.y, hp: 2 },
+        { id: 2, kind: "wolf", x: battle.hero.x + 145, y: battle.hero.y, hp: 2 },
       ];
       stepSortie(battle, { x: 0, y: 0 });
       return battle;
@@ -74,7 +86,7 @@ describe("2AK real-time battle skill levels", () => {
     battle.nextShotTick = 99999;
     battle.skillId = "rune";
     battle.runeNextTick = 1;
-    battle.enemies = [{ id: 1, kind: "wolf", x: 170, y: 104, hp: 2 }];
+    battle.enemies = [{ id: 1, kind: "wolf", x: battle.hero.x + 10, y: battle.hero.y, hp: 2 }];
 
     stepSortie(battle, { x: 0, y: 0 });
     expect(battle.runeShield).toBe(1);

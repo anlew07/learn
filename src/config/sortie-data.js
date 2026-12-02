@@ -37,3 +37,11 @@ export const SORTIE = Object.freeze({
     guardTriggerRadius: 102,
   }),
 });
+
+/** Missing snapshots use legacy Lv1; present snapshots must be complete. */
+export function isValidSortieSkillLevels(levels) {
+  return levels === undefined || (levels !== null && typeof levels === "object" &&
+    !Array.isArray(levels) && Object.keys(levels).length === SORTIE.skills.options.length &&
+    SORTIE.skills.options.every((id) => Object.hasOwn(levels, id) &&
+      Number.isInteger(levels[id]) && levels[id] >= 1 && levels[id] <= 2));
+}

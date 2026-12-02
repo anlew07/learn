@@ -144,6 +144,24 @@ describe("save recovery guard", () => {
     }, "0.2.0")).not.toThrow();
   });
 
+  it("validates optional encounter skill level snapshots without breaking legacy saves", () => {
+    const snapshot = valid();
+    snapshot.run.pendingEncounter = {
+      id: "fixture", worldId: "lingzai", day: 3, seed: "fixture", danger: 12,
+      forgeLevel: 0, missionId: "safe", reason: "fixture", controller: "ai", actions: [],
+    };
+    expect(() => assertRestorableSnapshot(snapshot, "0.2.0")).not.toThrow();
+    snapshot.run.pendingEncounter.skillLevels = { rune: 2, thunder: 1 };
+    expect(() => assertRestorableSnapshot(snapshot, "0.2.0")).not.toThrow();
+    for (const invalid of [null, [], {}, { rune: 2 }, { thunder: 3, rune: 1 },
+      { thunder: 1, rune: 2, sword: 1 }, { thunder: 1, rune: "2" }]) {
+      snapshot.run.pendingEncounter.skillLevels = invalid;
+      const before = JSON.stringify(snapshot);
+      expect(() => assertRestorableSnapshot(snapshot, "0.2.0")).toThrow(/RunState/);
+      expect(JSON.stringify(snapshot)).toBe(before);
+    }
+  });
+
   it("fails closed on incompatible and corrupt runs without modifying the input", () => {
     const cases = [
       { ...valid(), run: { ...valid().run, version: "0.1.0" } },

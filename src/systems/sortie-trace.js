@@ -1,3 +1,4 @@
+import { isValidSortieSkillLevels } from "../config/sortie-data.js";
 import {
   createSortie,
   stepSortie,
@@ -107,6 +108,9 @@ export function replaySortieProgress(
   if (!Number.isInteger(combatLevel) || combatLevel < 1 || combatLevel > 4) {
     return { ok: false, error: "分身战斗等级不合法" };
   }
+  if (!isValidSortieSkillLevels(skillLevels)) {
+    return { ok: false, error: "战技等级快照不合法" };
+  }
   const battle = createSortie(seed, danger, forgeLevel, missionId, {
     skillReleaseMode,
     combatLevel,
@@ -128,6 +132,9 @@ export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, mission
   }
   if (!Number.isInteger(combatLevel) || combatLevel < 1 || combatLevel > 4) {
     return { ok: false, error: "分身战斗等级不合法" };
+  }
+  if (!isValidSortieSkillLevels(skillLevels)) {
+    return { ok: false, error: "战技等级快照不合法" };
   }
   const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel, skillLevels });
   return replayActions(battle, actions, true);
