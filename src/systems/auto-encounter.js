@@ -7,7 +7,16 @@ export const AUTO_ENCOUNTER_SPEED = 4;
 /** Only powers with an implemented real-time effect can constrain AI choice.
  * No new damage, cooldown, levels, or combinations are invented here.
  */
-export function getAutoEncounterSkillLevels(build) {\n  const owned = [...(build?.attack || []), ...(build?.support || [])];\n  return Object.fromEntries(SORTIE.skills.options.map((id) => {\n    const power = owned.find((item) => item?.id === id);\n    const level = Number.isInteger(power?.lv) && power.lv >= 1 && power.lv <= 2 ? power.lv : 1;\n    return [id, level];\n  }));\n}\n\nexport function getOwnedAutoEncounterSkills(build) {
+export function getAutoEncounterSkillLevels(build) {
+  const owned = [...(build?.attack || []), ...(build?.support || [])];
+  return Object.fromEntries(SORTIE.skills.options.map((id) => {
+    const power = owned.find((item) => item?.id === id);
+    const level = Number.isInteger(power?.lv) && power.lv >= 1 && power.lv <= 2 ? power.lv : 1;
+    return [id, level];
+  }));
+}
+
+export function getOwnedAutoEncounterSkills(build) {
   const owned = [...(build?.attack || []), ...(build?.support || [])];
   return SORTIE.skills.options.filter((id) => owned.some((power) =>
     power?.id === id && Number.isInteger(power.lv) && power.lv >= 1 && power.lv <= 2));
