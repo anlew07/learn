@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import Engine from "../src/engine.js";
-import { createSortie } from "../src/systems/sortie-sim.js";
+import { createSortie, stepSortie } from "../src/systems/sortie-sim.js";
 import {
   advanceAutoEncounter,
   getAutoEncounterSkillLevels,
@@ -37,6 +37,60 @@ describe("2AK real-time battle skill levels", () => {
     expect(() => createSortie("2ak-invalid-level", 0, 0, "safe", {
       skillLevels: { thunder: 3 },
     })).toThrow("Invalid skill level");
+  });
+
+  it("level two thunder chains beyond the hero's own attack range", () => {
+    const makeBattle = (level) => {
+      const battle = createSortie("2ak-visible-chain-" + level, 0, 0, "safe", {
+        skillLevels: { thunder: level, rune: 1 },
+      });
+      battle.schedule = [];
+      battle.nextSpawn = 0;
+      battle.nextShotTick = 99999;
+      battle.skillId = "thunder";
+      battle.thunderNextTick = 1;
+      battle.enemies = [
+        { id: 1, kind: "wolf", x: 280, y: 104, hp: 2 },
+        { id: 2, kind: "wolf", x: 300, y: 104, hp: 2 },
+      ];
+      stepSortie(battle, { x: 0, y: 0 });
+      return battle;
+    };
+    const levelOne = makeBattle(1);
+    const levelTwo = makeBattle(2);
+    expect(levelOne.thunderHits).toBe(1);
+    expect(levelTwo.thunderHits).toBe(2);
+    expect(levelOne.enemies.find((enemy) => enemy.id === 2).hp).toBe(2);
+    expect(levelTwo.enemies.find((enemy) => enemy.id === 2).hp).toBe(1);
+    expect(levelTwo.flashTargets).toHaveLength(2);
+  });
+
+  it("level two rune preserves two distinct shield charges", () => {
+    const battle = createSortie("2ak-rune-two-charges", 0, 0, "safe", {
+      skillLevels: { thunder: 1, rune: 2 },
+    });
+    battle.schedule = [];
+    battle.nextSpawn = 0;
+    battle.nextShotTick = 99999;
+    battle.skillId = "rune";
+    battle.runeNextTick = 1;
+    battle.enemies = [{ id: 1, kind: "wolf", x: 170, y: 104, hp: 2 }];
+
+    stepSortie(battle, { x: 0, y: 0 });
+    expect(battle.runeShield).toBe(1);
+    expect(battle.shieldBlocks).toBe(1);
+    expect(battle.hero.hp).toBe(8);
+
+    battle.hero.invulnerable = 0;
+    stepSortie(battle, { x: 0, y: 0 });
+    expect(battle.runeShield).toBe(0);
+    expect(battle.shieldBlocks).toBe(2);
+    expect(battle.hero.hp).toBe(8);
+
+    battle.hero.invulnerable = 0;
+    stepSortie(battle, { x: 0, y: 0 });
+    expect(battle.hurt).toBe(1);
+    expect(battle.hero.hp).toBe(7);
   });
 
   it("level two thunder chains to a second target across paired fixed seeds", () => {
