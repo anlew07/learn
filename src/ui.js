@@ -291,7 +291,7 @@ function buildHtml(w){
  return '<button data-action="build" data-world="'+w.id+'" data-power="'+id+'">'+
  esc(power.name)+(equipped?' · 升Lv'+(equipped.lv+1):'')+
  '<small style="display:block;color:#91a9bd">'+(power.kind==="clear"?"清潮":power.kind==="defense"?"减损":"资源")+'</small>'+
- (run.autoAdvance===true&&w.id==="lingzai"?'<small class="build-counter-hint">'+(id==="thunder"?"实时排险：Lv2 雷击可额外命中1名敌人":id==="rune"?"实时排险：Lv2 护盾可额外抵挡1次伤害":"实时排险暂未接入此战技")+'</small>':"")+
+ (run.autoAdvance===true&&w.id==="lingzai"?'<small class="build-counter-hint">'+(id==="thunder"?"实时排险：Lv2 雷击会跳跃命中附近第二名敌人":id==="rune"?"实时排险：Lv2 护盾可额外抵挡1次伤害":"实时排险暂未接入此战技")+'</small>':"")+
  (ATTACK_PATTERNS[id]?'<small class="build-counter-hint">克制：'+
  esc(counteredEliteWaveLabels(ATTACK_PATTERNS[id].style).join('、')||'暂无限定敌群')+
  '</small>':'')+
