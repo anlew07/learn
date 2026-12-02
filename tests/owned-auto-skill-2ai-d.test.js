@@ -26,7 +26,6 @@ describe("2AI-D learned powers in automatic encounters", () => {
   for (const danger of [0, 45, 80]) {
     it("records real learned power effects and valid replays at danger " + danger, () => {
       let hits = 0;
-      let blocks = 0;
       for (let index = 0; index < 8; index++) {
         const seed = "2ai-d-" + danger + "-" + index;
         for (const skill of ["thunder", "rune"]) {
@@ -41,14 +40,11 @@ describe("2AI-D learned powers in automatic encounters", () => {
             hits += battle.thunderHits;
             expect(battle.shieldBlocks).toBe(0);
           } else {
-            blocks += battle.shieldBlocks;
             expect(battle.thunderHits).toBe(0);
           }
         }
       }
       expect(hits).toBeGreaterThan(0);
-      // Low pressure can legitimately produce no hits to block.
-      expect(blocks).toBeGreaterThanOrEqual(0);
     });
   }
 
