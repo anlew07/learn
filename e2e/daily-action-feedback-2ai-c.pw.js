@@ -39,7 +39,7 @@ test("noncombat automatic day shows actual gains and a timed action replay", asy
   expect(settled.day).toBe(original.day + 1);
   expect(settled.pendingEncounter).toBeNull();
   const xp = Math.round((settled.worlds[0].xp - original.xp) * 100) / 100;
-  await expect(feedback).toHaveAttribute("title", new RegExp("经验" + (xp >= 0 ? "\\+" : "") + xp));
+  expect(await feedback.getAttribute("title")).toContain("经验" + (xp >= 0 ? "+" : "") + xp);
   await expect(feedback).toContainText("昨日");
   for (const viewport of [
     { width: 320, height: 568 },
