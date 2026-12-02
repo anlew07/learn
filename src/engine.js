@@ -2,7 +2,8 @@ import seedrandom from "seedrandom";
 import { getLegacyDoctrine } from "./config/legacy-doctrines.js";
 import { replaySortieTrace, sortieIdentity, sortieSeed, sortieTraceFingerprint } from "./systems/sortie-trace.js";
 import { previewSortieRewards } from "./systems/sortie-rewards.js";
-import { SORTIE } from "./config/sortie-data.js";\nimport { getAutoEncounterSkillLevels } from "./systems/auto-encounter.js";
+import { SORTIE } from "./config/sortie-data.js";
+import { getAutoEncounterSkillLevels } from "./systems/auto-encounter.js";
 import { WORLDS, POWERS, COMBOS, THRESHOLDS, LABELS } from "./config/game-data.js";
 import { BALANCE, dailyDoomPressure } from "./config/balance.js";
 import { selectAutonomousAction } from "./systems/action-policy.js";
@@ -970,6 +971,7 @@ const MultiworldEngine = (function () {
     var pending={
       id:sortieIdentity(s),worldId:worldId,day:s.day,
       combatLevel:encounterCombatLevel(s,world),
+      skillLevels:getAutoEncounterSkillLevels(world.build),
       seed:sortieSeed(s),danger:world.d,forgeLevel:forgeLevel,missionId:missionId,
       reason:preview.reason,actions:[],controller:"choice"
     };
@@ -1048,7 +1050,8 @@ const MultiworldEngine = (function () {
     var combatLevel=pending.combatLevel??1;
     if(!world||world.status!=="running"||world.d!==pending.danger||world.retreat||
       pending.forgeLevel!==currentForgeLevel||pending.missionId!==currentMissionId||
-      (pending.combatLevel!==undefined&&combatLevel!==encounterCombatLevel(s,world)))
+      (pending.combatLevel!==undefined&&combatLevel!==encounterCombatLevel(s,world))||
+      (pending.skillLevels!==undefined&&JSON.stringify(pending.skillLevels)!==JSON.stringify(getAutoEncounterSkillLevels(world.build))))
       return {ok:false,error:"遭遇期间世界或战斗准备状态发生变化，拒绝结算"};
     var preview=previewNextAction(s,"lingzai");
     if(!preview.ok||preview.actionId!=="fight"||preview.status!=="running"||
