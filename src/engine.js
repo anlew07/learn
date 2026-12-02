@@ -2,7 +2,7 @@ import seedrandom from "seedrandom";
 import { getLegacyDoctrine } from "./config/legacy-doctrines.js";
 import { replaySortieTrace, sortieIdentity, sortieSeed, sortieTraceFingerprint } from "./systems/sortie-trace.js";
 import { previewSortieRewards } from "./systems/sortie-rewards.js";
-import { SORTIE } from "./config/sortie-data.js";
+import { SORTIE } from "./config/sortie-data.js";\nimport { getAutoEncounterSkillLevels } from "./systems/auto-encounter.js";
 import { WORLDS, POWERS, COMBOS, THRESHOLDS, LABELS } from "./config/game-data.js";
 import { BALANCE, dailyDoomPressure } from "./config/balance.js";
 import { selectAutonomousAction } from "./systems/action-policy.js";
@@ -708,7 +708,7 @@ const MultiworldEngine = (function () {
     if(s?.pendingEncounter||request?.formalEncounter===true)return encounterLocked();
     return settleSortieTransaction(s,request,false);
   }
-  function settleSortieTransaction(s,request,formalEncounter,combatLevel){
+  function settleSortieTransaction(s,request,formalEncounter,combatLevel,skillLevels){
     combatLevel=combatLevel??1;
     if(!s||!request||typeof request.sortieId!=="string"||
       !Array.isArray(request.actions))return {ok:false,error:"出击结算参数无效"};
@@ -734,7 +734,7 @@ const MultiworldEngine = (function () {
     if(missionId===null||(request.missionId!==undefined&&request.missionId!==missionId)){
       return {ok:false,error:"Invalid sortie mission receipt"};
     }
-    var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,"auto",combatLevel);
+    var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,"auto",combatLevel,skillLevels);
     if(!verified.ok)return {ok:false,error:verified.error};
     var reward=previewSortieRewards(verified.battle,{bankObjectiveOnRetreat:formalEncounter});
     if(!reward)return {ok:false,error:"战斗未完成"};
@@ -1057,7 +1057,7 @@ const MultiworldEngine = (function () {
     if(s.waves&&world.tacticalAssist?.kind===TACTICAL_ASSIST.id)return encounterLocked();
     var result=settleSortieTransaction(s,{
       sortieId:pending.id,actions:pending.actions,missionId:pending.missionId
-    },true,combatLevel);
+    },true,combatLevel,pending.skillLevels);
     if(!result.ok)return result;
     var next=result.replayed?JSON.parse(JSON.stringify(s)):result.run;
     next.pendingEncounter=null;
