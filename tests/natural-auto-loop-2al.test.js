@@ -63,11 +63,12 @@ function chooseInterventions(run, stats) {
   }
 }
 
-function play(seed, mode) {
+function play(seed, mode, opening = "default") {
   let run = Engine.fresh(seed, 1, true, "", 0);
   run.autoAdvance = mode !== "daily";
   const stats = {
-    seed, mode, days: 0, battles: 0, wins: 0, losses: 0, battleTicks: 0,
+    seed, mode, opening, days: 0, battles: 0, wins: 0, losses: 0, battleTicks: 0,
+    openingSwitches: 0, openingAPSpent: 0, openingBattles: null, firstRescueSecondsAt4x: null,
     firstFightDay: null, firstBuildDay: null, firstDecisionDay: null,
     firstRescueDay: null, secondRescueDay: null, maxActive: 1,
     buildChoices: 0, eventChoices: 0, aids: 0, aidOpportunity: false,
@@ -84,7 +85,14 @@ function play(seed, mode) {
       throw new Error("world instance identity violated");
     }
     stats.maxActive = Math.max(stats.maxActive, worlds.length);
-    if (run.worldsSavedCount >= 1) stats.firstRescueDay ??= run.day;
+    if (run.worldsSavedCount >= 1 && stats.firstRescueDay === null) {
+      stats.firstRescueDay = run.day;
+      stats.openingBattles = stats.battles;
+      stats.firstRescueSecondsAt4x = Math.round(
+        stats.days * DAY_DURATION_MS[4] / 1000 +
+        stats.battleTicks / SORTIE.ticksPerSecond / AUTO_ENCOUNTER_SPEED,
+      );
+    }
     if (run.worldsSavedCount >= 2) stats.secondRescueDay ??= run.day;
     for (const decision of pendingDecisions(run)) {
       if (seen.has(decision.key)) continue;
@@ -106,6 +114,18 @@ function play(seed, mode) {
     while (run.active && stats.days < MAX_DAYS && run.worldsSavedCount < 2) {
       noteState();
       if (mode === "guided") chooseInterventions(run, stats);
+      if (opening !== "default" && run.worldsSavedCount === 0 && run.active) {
+        const world = Engine.byId(run, "lingzai");
+        const strategy = opening === "patrol-then-growth"
+          ? (stats.battles < 2 && run.day <= 8 ? "clear" : "growth")
+          : opening;
+        if (world?.status === "running" && world.strategy !== strategy) {
+          const beforeAP = run.ap;
+          requireOk(Engine.setStrategy(run, "lingzai", strategy), "opening strategy");
+          stats.openingSwitches++;
+          stats.openingAPSpent += beforeAP - run.ap;
+        }
+      }
       noteState();
       if (!run.active || run.worldsSavedCount >= 2) break;
       const day = run.day;
@@ -232,5 +252,36 @@ describe("2AL natural opening and repeated rescue", () => {
     expect(rows.filter((row) => row.error).map(({ seed, mode, error }) => ({
       seed, mode, error,
     }))).toEqual([]);
+  }, 180_000);
+});
+
+describe("2AM opening strategy alternatives", () => {
+  it("measures existing player-controlled routes without changing the engine", () => {
+    const profiles = ["default", "clear", "rescue", "patrol-then-growth"];
+    const seeds = Array.from({ length: 12 }, (_, index) => "2am-opening-" + index);
+    const rows = profiles.flatMap((opening) => seeds.map((seed) => play(seed, "guided", opening)));
+    const summary = profiles.map((opening) => {
+      const group = rows.filter((row) => row.opening === opening);
+      const rescued = group.filter((row) => row.firstRescueDay !== null);
+      const opened = group.filter((row) => row.firstFightDay !== null && row.firstFightDay <= 8);
+      return {
+        opening, samples: group.length, earlyBattle: opened.length,
+        firstFightDays: group.map((row) => row.firstFightDay),
+        firstBuildDays: group.map((row) => row.firstBuildDay),
+        firstDecisionDays: group.map((row) => row.firstDecisionDay),
+        rescued: rescued.length, rescueDays: rescued.map((row) => row.firstRescueDay),
+        battlesBeforeRescue: rescued.map((row) => row.openingBattles),
+        rescueSecondsAt4x: rescued.map((row) => row.firstRescueSecondsAt4x),
+        secondRescues: group.filter((row) => row.secondRescueDay !== null).length,
+        threeActive: group.filter((row) => row.maxActive === 3).length,
+        aidUses: group.reduce((sum, row) => sum + row.aids, 0),
+        switches: group.reduce((sum, row) => sum + row.openingSwitches, 0),
+        switchAP: group.reduce((sum, row) => sum + row.openingAPSpent, 0),
+        errors: group.filter((row) => row.error).map((row) => ({ seed: row.seed, error: row.error })),
+      };
+    });
+    console.log("2AM opening routes " + JSON.stringify(summary));
+    expect(rows).toHaveLength(48);
+    expect(rows.filter((row) => row.error)).toEqual([]);
   }, 180_000);
 });
