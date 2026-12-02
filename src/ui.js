@@ -16,6 +16,7 @@ import { getStageView } from "./presentation/stage-view.js";
 import { getCombatNextStep } from "./presentation/combat-next-step.js";
 import { getEncounterMissionResult, getEncounterMissionView } from "./presentation/encounter-mission.js";
 import { getEncounterAidView } from "./presentation/encounter-aid.js";
+import { getAutomaticBattleFeedback } from "./presentation/automatic-battle-feedback.js";
 import { DAY_DURATION_MS, readDayProgress } from "./presentation/day-progress.js";
 import { nextNewDecision, pendingDecisions } from "./presentation/decision-attention.js";
 import { startPixelStage, stopPixelStage } from "./ui/pixel-stage.js";
@@ -850,7 +851,7 @@ function encounterResultHtml() {
  if(!result)return '<p class="hint">暂无已结算的实时遭遇。</p>';
  const battle=result.battle||{};
  const worlds=Array.isArray(result.worlds)?result.worlds:[];
- const ling=worlds.find(world=>world.id==="lingzai");
+ const ling=worlds.find(world=>world.id==="lingzai"&&world.actionId==="fight");
  const missionResult=getEncounterMissionResult(battle);
  return '<section class="encounter-result">'+
   '<div class="encounter-result-heading"><small>灵灾 · 第'+result.day+'日</small>'+
@@ -1153,15 +1154,18 @@ function sceneHtml() {
  const visibleWorlds = canExplore ? view.worlds : view.worlds.filter(w=>w.id==="lingzai");
  const pending = view.pendingCount > 0;
  const statusText = view.paused ? "已暂停" : "自动进行中";
- const actionMarker = view.progression?.marker ?? (view.encounter ? "昨日战报" :
+ const battleFeedback=getAutomaticBattleFeedback(run,Engine.byId(run,view.worldId));
+ const feedback=battleFeedback&&!view.progression?battleFeedback:null;
+ const showOpeningHint=inQuickStart()&&!feedback&&!view.progression;
+ const actionMarker = view.progression?.marker ?? feedback?.marker ?? (view.encounter ? "昨日战报" :
    view.recentAction?.label ?? (view.statusCode === "running" ? "尚未行动" : "世界状态"));
- const actionText = view.progression?.shortText ?? (view.encounter ?
+ const actionText = view.progression?.shortText ?? feedback?.shortText ?? (view.encounter ?
    "击退 " + view.encounter.defeated + "/" + view.encounter.encountered +
      (view.tacticResult ? " · 支援 +" + view.tacticResult.extraDefeated +
        " · 危机 −" + n(view.tacticResult.dangerRelief) : "") :
    view.recentAction?.text ??
      (view.statusCode === "running" ? "分身待命 · 继续模拟推进" : view.status));
- const canvasSummary = view.progression?.announcement ?? (view.encounter ? "上日交战回顾" :
+ const canvasSummary = view.progression?.announcement ?? feedback?.description ?? (view.encounter ? "上日交战回顾" :
    view.recentAction ? view.recentAction.label + " · " + view.recentAction.text :
      (view.statusCode === "running" ? "等待自动行动" : view.status));
  return '<main class="stage-game" data-stage-phase="'+esc(view.scene.phase)+'" aria-label="固定游戏主屏" data-game-stage>'+
@@ -1198,12 +1202,12 @@ function sceneHtml() {
   '<div class="stage-daylight" aria-hidden="true"></div>'+
   '<div class="stage-caption"><small>当前世界 · WORLD</small><b>'+esc(view.title)+'</b><span>Lv'+view.level+' · '+esc(view.status)+' · 剩余'+view.deadline+'天</span></div>'+
   '<div class="stage-scene-status" data-scene-phase="'+esc(view.scene.phase)+'"><span class="stage-status-dot"></span>'+esc(view.scene.summary)+'</div>'+
-  '<div class="stage-action-line'+(inQuickStart()?' stage-onboarding-hint':'')+(view.progression?' stage-progression-feedback':'')+'" aria-live="polite" aria-label="'+esc(view.progression?.announcement||"世界状态与当前行动")+'"'+(view.progression?' data-world-progression title="'+esc(view.progression.announcement)+'"':'')+'>'+
+  '<div class="stage-action-line'+(showOpeningHint?' stage-onboarding-hint':'')+(view.progression?' stage-progression-feedback':'')+(feedback?' stage-auto-battle-feedback':'')+'" aria-live="polite" aria-label="'+esc(view.progression?.announcement||feedback?.description||"世界状态与当前行动")+'"'+(view.progression?' data-world-progression title="'+esc(view.progression.announcement)+'"':'')+(feedback?' data-auto-battle-feedback title="'+esc(feedback.description)+'"':'')+'>'+
   '<span class="stage-action-marker">'+esc(actionMarker)+'</span><span class="stage-action-text">'+
-  esc(inQuickStart()?getOpeningBrief(profile).stageHint:actionText)+'</span>'+
-  ((view.encounter||(view.worldId==="lingzai"&&run.lastEncounter?.day===run.day-1))&&!inQuickStart()?
+  esc(showOpeningHint?getOpeningBrief(profile).stageHint:actionText)+'</span>'+
+  ((feedback||((view.encounter||(view.worldId==="lingzai"&&run.lastEncounter?.day===run.day-1))&&!inQuickStart()))?
     '<button type="button" class="stage-action-report" data-action="scene-panel" data-panel="report" aria-label="查看第'+
-      (view.encounter?.day??run.lastEncounter.day)+'日真实战报">战报 ›</button>':'')+'</div>'+
+      (feedback?.day??view.encounter?.day??run.lastEncounter.day)+'日真实战报">战报 ›</button>':'')+'</div>'+
   '</section>'+
   '<section class="stage-bars" aria-label="当前世界状况">'+
   '<div class="stage-meter stage-meter-rescue"><div class="stage-meter-head"><span>救援准备</span><b>'+Math.round(view.rescue)+'<small>%</small></b></div>'+
@@ -1380,7 +1384,8 @@ function handleClick(target){
  if(action==="scene-world"){if(activeWorlds().some(w=>w.id===id)&&!inQuickStart()){sceneWorldId=id;scenePanel="";render();}return;}
  if(action==="scene-panel"){
   const nextPanel=target.dataset.panel||"";
-  if(nextPanel==="event"&&session.isOwner&&run?.active&&!run.paused&&pendingDecisions(run).length){
+  const reviewAutoBattle=nextPanel==="report"&&run?.active&&getAutomaticBattleFeedback(run,Engine.byId(run,sceneWorldId));
+  if(session.isOwner&&run?.active&&!run.paused&&((nextPanel==="event"&&pendingDecisions(run).length)||reviewAutoBattle)){
    pauseDayClock();run.paused=true;queueSave();
   }
   scenePanel=nextPanel;render();return;

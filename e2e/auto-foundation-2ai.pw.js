@@ -11,6 +11,7 @@ test("automatic battle pauses, restores and resumes without takeover", async ({ 
     const run = Engine.fresh("2ag-preview-fight", 1, true, "", 0);
     Engine.byId(run, "lingzai").strategy = "clear";
     run.autoAdvance = true;
+    run.onboardingFocus = true;
     run.paused = true;
     await saveRepository.enqueueSave(run, { runCount: 0, worldsSaved: 0, shards: 0 });
     return Engine.previewNextAction(run, "lingzai");
@@ -43,6 +44,31 @@ test("automatic battle pauses, restores and resumes without takeover", async ({ 
   expect(settled.worlds[0].metrics.actions.fight).toBe(1);
   await expect(page.locator('[data-action="toggle"]')).toContainText("暂停模拟");
   await expect(page.locator('[data-stage-panel="encounter-result"]')).toHaveCount(0);
-  await page.locator('[data-action="toggle"]').tap();
+  const feedback = page.locator("[data-auto-battle-feedback]");
+  await expect(feedback).toBeVisible();
+  const source = settled.lastEncounter.worlds.find((world) => world.actionId === "fight");
+  const signed = (value) => (value >= 0 ? "+" : "") + value;
+  await expect(feedback).toContainText("灵石" + signed(source.resourceDelta));
+  await expect(feedback).toContainText("经验" + signed(source.xpDelta));
+  await feedback.locator('[data-panel="report"]').tap();
+  await expect(page.locator('[data-stage-panel="report"]')).toBeVisible();
   await expect.poll(async () => (await getSavedState(page)).run.paused).toBe(true);
+  expect((await getSavedState(page)).run.day).toBe(2);
+  await page.locator('.stage-sheet-head [data-action="scene-close"]').tap();
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 430, height: 932 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(feedback).toBeVisible();
+    await expect(feedback.locator('[data-panel="report"]')).toBeVisible();
+    const layout = await feedback.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return {
+        fits: bounds.left >= 0 && bounds.right <= window.innerWidth + 1,
+        textFits: element.scrollWidth <= element.clientWidth + 1,
+      };
+    });
+    expect(layout).toEqual({ fits: true, textFits: true });
+  }
 });
