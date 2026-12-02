@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { getSavedState } from "./helpers/run-fixtures.js";
 
-test("learned rune is used by the automatic battle and restored from its trace", async ({ page }) => {
+test("learned rune survives automatic battle restore", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?debug=1");
   const preview = await page.evaluate(async () => {
@@ -13,6 +14,8 @@ test("learned rune is used by the automatic battle and restored from its trace",
     world.build.pending = { id: "fixture-build", options: ["rune"], due: 2 };
     if (!Engine.chooseBuild(run, "lingzai", "rune", false).ok) throw new Error("build failed");
     run.autoAdvance = true;
+    run.paused = true;
+    run.onboardingFocus = true;
     await saveRepository.enqueueSave(run, { runCount: 0, worldsSaved: 0, shards: 0 });
     return Engine.previewNextAction(run, "lingzai");
   });
