@@ -129,12 +129,7 @@ function applySkillEffects(battle) {
     battle.thunderNextTick += Math.round(
       SORTIE.skills.thunderCooldownSeconds * SORTIE.ticksPerSecond,
     );
-    const targets = battle.enemies
-      .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
-      .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
-      .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)
-      .slice(0, SORTIE.skills.thunderTargetsByLevel[battle.skillLevels.thunder] ?? SORTIE.skills.thunderTargets)
-      .map(({ enemy }) => enemy);
+    const targets = selectThunderTargets(battle);
     if (targets.length) {
       battle.flashTargets = targets.map(({ x, y }) => ({ x, y }));
       battle.flashUntil = battle.tick + 15;
@@ -190,6 +185,24 @@ function advanceEnemies(battle) {
     enemy.x += dx / len * step; enemy.y += dy / len * step;
   }
 }
+function selectThunderTargets(battle) {
+  const maxTargets = SORTIE.skills.thunderTargetsByLevel[battle.skillLevels.thunder] ??
+    SORTIE.skills.thunderTargets;
+  const primary = battle.enemies
+    .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
+    .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
+    .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)[0]?.enemy;
+  if (!primary) return [];
+  const targets = [primary];
+  if (maxTargets > 1) {
+    const secondary = battle.enemies
+      .filter((enemy) => enemy.hp > 0 && enemy.id !== primary.id &&
+        distance(enemy, primary) <= SORTIE.skills.thunderChainRadius)
+      .sort((a, b) => distance(a, primary) - distance(b, primary) || a.id - b.id)[0];
+    if (secondary) targets.push(secondary);
+  }
+  return targets;
+}
 /** No world-building slot is touched: this choice exists only during this sortie. */
 export function chooseSortieSkill(battle, powerId) {
   if (!battle || battle.outcome !== "running" || !battle.skillChoicePending) {
@@ -232,12 +245,7 @@ export function castSortieSkill(battle) {
     if (battle.tick < battle.thunderNextTick) {
       return { ok: false, error: "驭雷符仍在冷却" };
     }
-    const targets = battle.enemies
-      .map((enemy) => ({ enemy, range: distance(enemy, battle.hero) }))
-      .filter(({ enemy, range }) => enemy.hp > 0 && range <= SORTIE.skills.thunderRange)
-      .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)
-      .slice(0, SORTIE.skills.thunderTargetsByLevel[battle.skillLevels.thunder] ?? SORTIE.skills.thunderTargets)
-      .map(({ enemy }) => enemy);
+    const targets = selectThunderTargets(battle);
     if (!targets.length) return { ok: false, error: "攻击范围内没有目标" };
 
     battle.thunderNextTick =
