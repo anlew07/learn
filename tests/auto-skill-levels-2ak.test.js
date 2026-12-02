@@ -93,6 +93,13 @@ describe("2AK real-time battle skill levels", () => {
     );
     expect(restored.ok).toBe(true);
     expect(restored.battle.skillLevels).toEqual(pending.skillLevels);
+    const actions = [];
+    const skills = getOwnedAutoEncounterSkills(Engine.byId(run, "lingzai").build);
+    for (let frame = 0; frame < 5000 && restored.battle.outcome === "running"; frame++) {
+      advanceAutoEncounter(restored.battle, actions, 50, skills);
+    }
+    expect(restored.battle.outcome).not.toBe("running");
+    pending.actions = actions;
 
     const tampered = JSON.parse(JSON.stringify(run));
     Engine.byId(tampered, "lingzai").build.attack[0].lv = 1;
@@ -100,5 +107,8 @@ describe("2AK real-time battle skill levels", () => {
       ok: false,
       error: "遭遇期间世界或战斗准备状态发生变化，拒绝结算",
     });
+    const settled = Engine.settleEncounter(run, { sortieId: pending.id });
+    expect(settled.ok).toBe(true);
+    expect(settled.receipt.battle.thunderHits).toBeGreaterThan(0);
   });
 });
