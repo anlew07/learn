@@ -6,7 +6,8 @@ import "./world-gates.css";
 import { applyTextSize, readTextSize, setTextSize, supportPageHtml } from "./ui/support-pages.js";
 applyTextSize();
 import Engine from "./engine.js";
-import { ACTION_MODE, listActionOpportunities } from "./systems/action-opportunities.js";
+import { ACTION_MODE } from "./systems/action-opportunities.js";
+import { ADVENTURE_STEP_MS, createAdventure, selectAdventureOpportunity, consumeAdventureAction, adventureStopReason } from "./systems/autonomous-adventure.js";
 import { SORTIE } from "./config/sortie-data.js";
 import { stepSortie, advanceSortie, chooseSortieSkill, retreatSortie, DURATION_TICKS } from "./systems/sortie-sim.js";
 import { replaySortieProgress } from "./systems/sortie-trace.js";
@@ -53,6 +54,7 @@ const encounterKeys = new Set();
 let saveError = false, restoreError = false;
 let sessionStatus = "starting";
 let commandBusy = false;
+let adventure = null, adventureMessage = "", nextAdventureAt = 0;
 let encounterCommitPending = false;
 let aidSourceId = null;
 let aidTargetId = null;
@@ -62,6 +64,7 @@ let tutorialSkipped = false;
 const session = createExclusiveSession({
   onLost() {
     sessionStatus = "readonly";
+    stopAdventure();
     if (run) run.paused = true;
     render();
   },
@@ -89,6 +92,7 @@ function queueSave() {
     })
     .catch((error) => {
       saveError = true;
+      stopAdventure();
       if (run) run.paused = true;
       console.error("存档失败", error);
       render();
@@ -957,7 +961,7 @@ async function commitEncounterResult(alreadyBusy=false) {
  const dailyBefore=captureDailyActionStart(run);
  const result=Engine.settleEncounter(run,{sortieId:pendingId});
  if(!result.ok){
-  run.paused=true;
+  stopAdventure("manual");run.paused=true;
   if(run.pendingEncounter.controller==="ai"&&!isAutoEncounter(run))run.pendingEncounter.controller="player";
   run.pendingEncounter.error=result.error;
   queueSave();
@@ -981,14 +985,16 @@ async function commitEncounterResult(alreadyBusy=false) {
   dailyActionReceipt=settleDailyActionFeedback(dailyBefore,run);
   saveError=false;
   tab="scene";infoPage="";sceneWorldId="lingzai";
+  if(isActionRun())finishAdventureAction(result.receipt.battle.outcome);
   const interrupted=pauseForDecision(previousKeys);
   if(!interrupted){
-   if(allowResume&&nextRun.active&&result.receipt.battle.outcome==="won"&&session.isOwner&&!document.hidden){
+   if(isActionRun())scenePanel="";
+   else if(allowResume&&nextRun.active&&result.receipt.battle.outcome==="won"&&session.isOwner&&!document.hidden){
     run.paused=false;scenePanel="";resetDayClock();
    }else scenePanel="encounter-result";
   }
  }catch(error){
-  saveError=true;run.paused=true;
+  stopAdventure("manual");saveError=true;run.paused=true;
   if(run.pendingEncounter.controller==="ai"&&!isAutoEncounter(run))run.pendingEncounter.controller="player";
   console.error("存档失败",error);
  }finally{
@@ -1159,14 +1165,37 @@ function stagePanelHtml(view) {
 const opportunityLabels = {
  gather:["搜寻物资","获取资源"], explore:["调查异常","推进救援"], fight:["巡护区域","应对危险"],
 };
-function opportunityControls(world,pending) {
- const choices=listActionOpportunities(run,world.worldNumber);
- return '<section class="stage-actions" data-action-opportunities aria-label="选择行动">'+
- choices.map((choice,index)=>{
-  const label=opportunityLabels[choice.actionId];
-  return '<button class="primary" style="grid-column:span '+(index===2?4:3)+';flex-direction:column" data-action="choose-opportunity" data-opportunity="'+esc(choice.actionId)+'" data-opportunity-id="'+esc(choice.id)+'" data-world-number="'+choice.worldNumber+'"'+(!session.isOwner||saveError?' disabled':'')+'><b>'+label[0]+'</b><small>'+label[1]+'</small></button>';
- }).join("")+
- (choices.length?'':'<button style="grid-column:span 10" data-action="scene-panel" data-panel="event">'+(pending?'先处理关键选择':'查看当前事务')+'</button>')+
+const adventureEndLabels = {
+ limit:"本段冒险结束", world:"世界发生变化", risk:"危机升高，请确认是否继续", battle:"战斗失利，暂时停下", ended:"远征结束", manual:"冒险已暂停",
+};
+function stopAdventure(reason="") {
+ adventure=null;nextAdventureAt=0;
+ if(reason)adventureMessage=adventureEndLabels[reason]||"";
+}
+function finishAdventureAction(outcome) {
+ if(!adventure)return;
+ adventure=consumeAdventureAction(adventure);
+ const reason=adventureStopReason(adventure,run,outcome);
+ if(reason)stopAdventure(reason);
+ else nextAdventureAt=performance.now()+ADVENTURE_STEP_MS;
+}
+function startAdventure() {
+ if(!isActionRun()||!session.isOwner||commandBusy||saveError||run.pendingEncounter)return;
+ if(pendingDecisions(run).length){scenePanel="event";render();return;}
+ if(adventure)return;
+ adventure=createAdventure(run);
+ if(!adventure){report("当前没有可执行的冒险");return;}
+ adventureMessage="";nextAdventureAt=performance.now();
+ tab="scene";scenePanel="";infoPage="";render();
+}
+function opportunityControls(pending) {
+ const active=Boolean(adventure);
+ const available=Boolean(selectAdventureOpportunity(run));
+ const label=pending?"处理关键选择":active?"暂停冒险":"开启冒险";
+ const action=pending?"scene-panel":active?"stop-adventure":"start-adventure";
+ return '<section class="stage-actions" data-action-opportunities data-adventure-controls aria-label="冒险操作">'+
+ '<button class="primary" style="grid-column:span 10" data-action="'+action+'"'+(pending?' data-panel="event"':'')+
+ (!session.isOwner||saveError||(!active&&!pending&&!available)?' disabled':'')+'><b>'+label+'</b></button>'+
  '<button class="stage-nav-action" style="grid-column:span 4" data-action="scene-panel" data-panel="event">'+(pending?'待处理 '+pendingDecisions(run).length:'关键事件')+'</button>'+
  '<button class="stage-nav-action" data-action="scene-panel" data-panel="aid">援助</button>'+
  '<button class="stage-nav-action" data-action="scene-panel" data-panel="team">队伍</button>'+
@@ -1174,7 +1203,7 @@ function opportunityControls(world,pending) {
 }
 function opportunityReceipt(world) {
  const receipt=run.lastAction?.worlds?.find(item=>item.worldNumber===world.worldNumber&&item.actionId);
- if(!receipt)return "选择行动 · 分身待命";
+ if(!receipt)return adventure?"分身正在冒险":"分身待命";
  const delta=value=>(value>0?"+":"")+n(value);
  return (opportunityLabels[receipt.actionId]?.[0]||"行动")+" · 资源 "+delta(receipt.resourceDelta)+" · 经验 "+delta(receipt.xpDelta)+" · 救援 "+delta(receipt.pDelta)+" · 危机 "+delta(receipt.dDelta);
 }
@@ -1209,7 +1238,7 @@ function sceneHtml() {
   '<header class="stage-top">'+
   '<div class="stage-brand-group"><span class="stage-brand-seal" aria-hidden="true">✦</span>'+
   '<div class="stage-brand-copy"><span class="stage-brand">同时穿越</span><small>末日救援 · 世界守望</small></div></div>'+
-  (isActionRun()?'<span class="stage-day"><b>行动选择</b><small data-action-ready>等待指令</small></span>':'<span class="stage-day"><b>第 '+view.day+' 天</b><small data-stage-time-label class="'+(view.paused?'is-paused':'is-running')+'">清晨 · '+statusText+'</small>'+
+  (isActionRun()?'<span class="stage-day"><b>自主冒险</b><small data-action-ready>'+esc(pending?'关键选择':adventure?'冒险中':adventureMessage||'待命')+'</small></span>':'<span class="stage-day"><b>第 '+view.day+' 天</b><small data-stage-time-label class="'+(view.paused?'is-paused':'is-running')+'">清晨 · '+statusText+'</small>'+
   '<span class="stage-time-progress" role="progressbar" aria-label="距下一天的计时进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="跟随真实模拟计时；日夜光照只是视觉提示"><span class="stage-time-fill"></span></span></span>')+
   '<button data-action="scene-panel" data-panel="menu" aria-label="更多功能" title="更多功能">☰</button></header>'+
   '<div class="stage-counters" aria-label="全局状态">'+
@@ -1239,7 +1268,7 @@ function sceneHtml() {
   '<div class="stage-daylight" aria-hidden="true"></div>'+
   '<div class="stage-caption"><small>当前世界 · WORLD</small><b>'+esc(view.title)+'</b><span>Lv'+view.level+' · '+esc(view.status)+(isActionRun()?'':' · 剩余'+view.deadline+'天')+'</span></div>'+
   '<div class="stage-scene-status" data-scene-phase="'+esc(view.scene.phase)+'"><span class="stage-status-dot"></span>'+esc(view.scene.summary)+'</div>'+
-  '<div class="stage-action-line'+(showOpeningHint?' stage-onboarding-hint':'')+(view.progression?' stage-progression-feedback':'')+(actionFeedback?' stage-auto-battle-feedback':'')+'" aria-live="polite" aria-label="'+esc(view.progression?.announcement||actionFeedback?.description||"世界状态与当前行动")+'"'+(view.progression?' data-world-progression title="'+esc(view.progression.announcement)+'"':'')+(feedback?' data-auto-battle-feedback title="'+esc(feedback.description)+'"':'')+(dailyFeedback?' data-daily-action-feedback title="'+esc(dailyFeedback.description)+'"':'')+'>'+
+  '<div class="stage-action-line'+(showOpeningHint?' stage-onboarding-hint':'')+(view.progression?' stage-progression-feedback':'')+((actionFeedback||isActionRun())?' stage-auto-battle-feedback':'')+'" aria-live="polite" aria-label="'+esc(view.progression?.announcement||actionFeedback?.description||"世界状态与当前行动")+'"'+(view.progression?' data-world-progression title="'+esc(view.progression.announcement)+'"':'')+(feedback?' data-auto-battle-feedback title="'+esc(feedback.description)+'"':'')+(dailyFeedback?' data-daily-action-feedback title="'+esc(dailyFeedback.description)+'"':'')+'>'+
   '<span class="stage-action-marker">'+esc(isActionRun()?"行动":actionMarker)+'</span><span class="stage-action-text"'+(isActionRun()?' data-action-receipt':'')+'>'+
   esc(isActionRun()?opportunityReceipt(Engine.byId(run,view.worldId)):showOpeningHint?getOpeningBrief(profile).stageHint:actionText)+'</span>'+
   ((feedback||((view.encounter||(view.worldId==="lingzai"&&run.lastEncounter?.day===run.day-1))&&!inQuickStart()))?
@@ -1252,7 +1281,7 @@ function sceneHtml() {
   '<div class="stage-meter stage-meter-danger"><div class="stage-meter-head"><span>危机压力</span><b>'+Math.round(view.danger)+'<small>%</small></b></div>'+
   '<progress class="danger" max="100" value="'+view.danger+'" aria-label="危机压力"></progress></div>'+
   '</section>'+
-  (isActionRun()?opportunityControls(Engine.byId(run,view.worldId),pending):'<section class="stage-actions" aria-label="主要游戏操作">'+
+  (isActionRun()?opportunityControls(pending):'<section class="stage-actions" aria-label="主要游戏操作">'+
   '<button class="primary stage-play-button" data-action="toggle"'+(!view.active?' disabled':'')+'>'+
   '<span class="stage-play-icon" aria-hidden="true">'+(view.paused?'▶':'Ⅱ')+'</span>'+
   '<span>'+(view.paused?'继续模拟':'暂停模拟')+'</span></button>'+
@@ -1360,11 +1389,11 @@ function footer(){if(inQuickStart())return "";
  '<button data-action="tab" data-tab="party" class="'+(tab==="party"?"active":"")+'"'+(tab==="party"?' aria-current="page"':'')+'><span class="nav-glyph" aria-hidden="true">♜</span><span>队伍</span></button>'+
  '<button data-action="tab" data-tab="log" class="'+(tab==="log"?"active":"")+'"'+(tab==="log"?' aria-current="page"':'')+'><span class="nav-glyph" aria-hidden="true">▤</span><span>手记</span></button></nav>';
 }
-async function executeSelectedOpportunity(target) {
- if(!isActionRun()||!session.isOwner||commandBusy||saveError||run.pendingEncounter)return;
+async function executeAdventureOpportunity(selection) {
+ if(!adventure||!isActionRun()||!session.isOwner||commandBusy||saveError||run.pendingEncounter||document.hidden)return;
  const previousKeys=new Set(pendingDecisions(run).map(item=>item.key));
- const result=Engine.executeOpportunity(run,{id:target.dataset.opportunityId,worldNumber:Number(target.dataset.worldNumber)});
- if(!result.ok){render();report(result.error);return;}
+ const result=Engine.executeOpportunity(run,selection);
+ if(!result.ok){stopAdventure("manual");render();report(result.error);return;}
  commandBusy=true;
  encounterCommitPending=true;
  const nextRun=result.run;
@@ -1376,11 +1405,11 @@ async function executeSelectedOpportunity(target) {
  try{
   await saveRepository.enqueueSave(nextRun,nextProfile);
   run=nextRun;profile=nextProfile;encounterBattle=null;dailyActionReceipt=null;
-  if(document.hidden||!session.isOwner)run.paused=true;
+  if(document.hidden||!session.isOwner||!adventure)run.paused=true;
   tab="scene";infoPage="";scenePanel="";
-  if(!run.pendingEncounter)pauseForDecision(previousKeys);
+  if(!run.pendingEncounter){finishAdventureAction();pauseForDecision(previousKeys);}
  }catch(error){
-  saveError=true;console.error("存档失败",error);
+  stopAdventure("manual");saveError=true;console.error("存档失败",error);
  }finally{
   encounterCommitPending=false;commandBusy=false;render();
  }
@@ -1406,7 +1435,7 @@ async function execute(type,args){
  if(done)scenePanel="";
  const saved=queueSave();
  render();
- if(done)report(isActionRun()?"选择已结算，请选择下一次行动。":"选择已结算，模拟保持暂停。点击「继续模拟」进入下一天。");
+ if(done)report(isActionRun()?(adventure?"选择已结算，继续冒险。":"选择已结算，可开启冒险。"):"选择已结算，模拟保持暂停。点击「继续模拟」进入下一天。");
  await saved;
  commandBusy=false;
 }
@@ -1417,6 +1446,7 @@ function reward(){
 function confirmNew(mode="full"){
  if(!session.isOwner || commandBusy || saveError)return false;
  if(run&&run.active&&!window.confirm("将放弃当前远征并开启新的一局。当前世界进度、分身等级、战技构筑和本局战报会重置；尚未结算的世界碎片不会发放。已成功拯救的世界数、并行名额、已完成远征数、现有碎片、永久传承解锁与纪念收藏都会保留。确定吗？"))return false;
+ stopAdventure();adventureMessage="";
  tutorialSeen.clear();tutorialSkipped=false;
  profile=normalizeLegacyProfile(profile);
  if(Number.isInteger(run?.worldsSavedCount))profile.worldsSaved=Math.max(profile.worldsSaved,run.worldsSavedCount);
@@ -1433,10 +1463,12 @@ function confirmNew(mode="full"){
 }
 function handleClick(target){
  const action=target.dataset.action,id=target.dataset.world,mode=target.dataset.mode;
+ if(action==="stop-adventure"){stopAdventure("manual");if(!commandBusy)render();return;}
  if(run?.pendingEncounter&&!action?.startsWith("encounter-")&&
   !["retry-save","retry-session"].includes(action))return;
  if(encounterCommitPending)return;
  if(action==="open-help"||action==="open-settings"){
+  if(adventure)stopAdventure("manual");
   infoPage=action==="open-help"?"help":"settings";
   scenePanel="";render();return;
  }
@@ -1449,6 +1481,7 @@ function handleClick(target){
  if(action==="scene-world"){if(activeWorlds().some(w=>w.id===id)&&!inQuickStart()){sceneWorldId=id;scenePanel="";render();}return;}
  if(action==="scene-panel"){
   const nextPanel=target.dataset.panel||"";
+  if(adventure&&nextPanel!=="event")stopAdventure("manual");
   const reviewAutoBattle=nextPanel==="report"&&run?.active&&getAutomaticBattleFeedback(run,Engine.byId(run,sceneWorldId));
   if(session.isOwner&&run?.active&&!run.paused&&((nextPanel==="event"&&pendingDecisions(run).length)||reviewAutoBattle)){
    pauseDayClock();run.paused=true;queueSave();
@@ -1461,7 +1494,7 @@ function handleClick(target){
   app.querySelector('[data-action="scene-panel"][data-panel="'+closingPanel+'"]')?.focus({preventScroll:true});
   return;
  }
- if(action==="home"){scenePanel="";tab="home";render();return;}
+ if(action==="home"){if(adventure)stopAdventure("manual");scenePanel="";tab="home";render();return;}
  if(action==="guide-seen"&&run){const current=getTutorialGuidance(run,{seenIds:[...tutorialSeen],skipped:tutorialSkipped}).current;if(current)tutorialSeen.add(current.id);render();return;}
  if(action==="guide-skip"){tutorialSkipped=true;render();return;}
  if(action==="guide-resume"){tutorialSkipped=false;render();return;}
@@ -1503,7 +1536,7 @@ function handleClick(target){
  if(action==="new-run"){confirmNew(target.dataset.onboarding||"full");return;}
  if(action==="show-all-worlds"&&run){run.onboardingFocus=false;queueSave();render();return;}
  if(!run)return;
- if(action==="choose-opportunity"){void executeSelectedOpportunity(target);return;}
+ if(action==="start-adventure"){startAdventure();return;}
  if(isActionRun()&&["toggle","step","retreat","exit-retreat","tactic","encounter-player","encounter-mission","encounter-ai-handoff","encounter-retreat"].includes(action))return;
  if(action==="encounter-mission"){
   const selected=Engine.setEncounterMission(run,target.dataset.mission);
@@ -1516,7 +1549,7 @@ function handleClick(target){
  if(action==="encounter-toggle"){
   if(!run.pendingEncounter||(!isAutoEncounter(run)&&run.pendingEncounter.controller!=="player"))return;
   if(run.paused){run.paused=false;encounterLastFrame=null;}
-  else {run.paused=true;resetEncounterInput();stopEncounterLoop();}
+  else {stopAdventure("manual");run.paused=true;resetEncounterInput();stopEncounterLoop();}
   queueSave();render();
   if(!run.paused)startEncounterLoop();
   return;
@@ -1662,6 +1695,7 @@ app.addEventListener("change",event=>{
  }
 });
 document.addEventListener("visibilitychange",()=>{
+ if(document.hidden&&adventure){stopAdventure("manual");if(!commandBusy)render();}
  if(document.hidden&&run&&session.isOwner&&!run.paused){
   if(run.pendingEncounter?.controller==="player"||isAutoEncounter(run)){
    resetEncounterInput();stopEncounterLoop();
@@ -1670,6 +1704,7 @@ document.addEventListener("visibilitychange",()=>{
  }
 });
 window.addEventListener("pagehide",()=>{
+ if(adventure)stopAdventure("manual");
  if(run&&session.isOwner){
   if(run.pendingEncounter?.controller==="player"||isAutoEncounter(run)){resetEncounterInput();stopEncounterLoop();}
   queueSave();
@@ -1727,7 +1762,17 @@ setInterval(()=>{
   else if(run.pendingEncounter.controller==="ai"&&!commandBusy)void runEncounterWithAI();
   return;
  }
- if(isActionRun()||run.paused){tickStarted=performance.now();return;}
+ if(isActionRun()){
+  tickStarted=performance.now();
+  if(!adventure)return;
+  const reason=adventureStopReason(adventure,run);
+  if(reason){stopAdventure(reason);render();return;}
+  if(tab!=="scene"||infoPage||scenePanel||pendingDecisions(run).length||performance.now()<nextAdventureAt)return;
+  const selection=selectAdventureOpportunity(run);
+  if(!selection){stopAdventure("manual");render();return;}
+  void executeAdventureOpportunity(selection);return;
+ }
+ if(run.paused){tickStarted=performance.now();return;}
  const now=performance.now();
  if(now-tickStarted >= (TEMPOS[run.speed] || TEMPOS[1])){
   // Only start a real-time battle when the authoritative next action is fight.
@@ -1746,6 +1791,7 @@ setInterval(()=>{
  }
 },300);
 async function claimSession() {
+ stopAdventure();adventureMessage="";
  dailyActionReceipt=null;
  let resumeAiEncounter=false;
  let settleRecoveredEncounter=false;
