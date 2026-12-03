@@ -545,7 +545,7 @@ function homeHtml(){
  '</div></div></section>'+
  '<section class="panel how-to-play" data-home-guide><h2>你的第一段冒险</h2>'+
  '<div class="how-steps">'+
- ((actionPreview||isActionRun())?'<div><b>01 · 选择</b><p>挑选行动机会。</p></div><div><b>02 · 执行</b><p>分身自动行动或战斗。</p></div><div><b>03 · 成长</b><p>查看收益，再选择下一步。</p></div></div>':'<div><b>01 · 观察</b><p>分身自动探索和成长，世界不会静止。</p></div>'+
+ ((actionPreview||isActionRun())?'<div><b>01 · 出发</b><p>开启一段冒险。</p></div><div><b>02 · 冒险</b><p>分身自主探索与战斗。</p></div><div><b>03 · 成长</b><p>关键事件与战技由你决定。</p></div></div>':'<div><b>01 · 观察</b><p>分身自动探索和成长，世界不会静止。</p></div>'+
  '<div><b>02 · 决策</b><p>危机出现时暂停，选择救援或积蓄力量。</p></div>'+
  '<div><b>03 · 重建</b><p>积累准备和资源，让下一次行动更有把握。</p></div></div>'+
  '<p class="hint">'+esc(opening.automatic)+' '+esc(opening.playerRole)+'</p>')+
@@ -1126,9 +1126,9 @@ function stagePanelHtml(view) {
     ...(w.build?.pending?[buildHtml(w)]:[]),
   ]);
   content = decisions.length?
-    (isActionRun()?'<p class="stage-decision-alert" role="status">请先完成关键选择，再开始下一次行动。</p>':'<p class="stage-decision-alert" role="status">模拟已暂停 · 请决定如何处理。关闭面板可以稍后再选；主动继续模拟后，逾期事件会按显示的默认结果处理。</p>')+
+    (isActionRun()?'<p class="stage-decision-alert" role="status">请完成关键选择，分身才能继续冒险。</p>':'<p class="stage-decision-alert" role="status">模拟已暂停 · 请决定如何处理。关闭面板可以稍后再选；主动继续模拟后，逾期事件会按显示的默认结果处理。</p>')+
     decisions.join(""):
-    (isActionRun()?'<p class="hint">当前没有待处理的关键选择。返回主屏选择行动。</p>':'<p class="hint">当前没有待处理的关键选择。可返回主屏继续模拟。</p>');
+    (isActionRun()?'<p class="hint">当前没有待处理的关键选择。可返回主屏开启冒险。</p>':'<p class="hint">当前没有待处理的关键选择。可返回主屏继续模拟。</p>');
  }
  if (scenePanel === "aid") content = soulHtml();
  if (scenePanel === "tactic") content = tacticalPanelHtml(selected);
@@ -1140,11 +1140,11 @@ function stagePanelHtml(view) {
    encounterResultHtml():"";
   content=combat+sortie||'<p class="hint">本世界暂时没有战斗记录。</p>';
  }
- if (scenePanel === "guide") content = isActionRun()?'<p>选择一次机会，分身执行一次。等待和切换世界不会推进。若有关键事件或战技选择，请先处理。</p>':playerGuideHtml();
+ if (scenePanel === "guide") content = isActionRun()?'<p>开启冒险后，分身自动探索、搜集与战斗。遇到关键事件、战技、重大危机或本段结束时停下。未开启冒险、切到后台或刷新后不会自动推进。</p>':playerGuideHtml();
  if (scenePanel === "gates") content = worldGatePanelHtml(getWorldGateView(run, view.worldId), { canSwitch: !inQuickStart() });
  if (scenePanel === "all") content = activeWorlds().map(worldOverviewHtml).join("")+recentWorldHistoryHtml();
  if (scenePanel === "menu") content =
-  (isActionRun()?'<p>选择行动，分身执行。每次结算后等待下一次选择。</p>':'<p>这是自动生存模拟。你选择策略和关键干预，分身每天自主行动。</p>')+
+  (isActionRun()?'<p>开启一段冒险，分身自主行动。只在关键节点需要你的决定。</p>':'<p>这是自动生存模拟。你选择策略和关键干预，分身每天自主行动。</p>')+
   '<button data-action="scene-panel" data-panel="guide">玩法帮助</button>'+
   (isActionRun()?"":'<button data-action="scene-panel" data-panel="all">全部世界档案</button>')+
   '<button data-action="scene-panel" data-panel="gates">跨界航路</button>'+
@@ -1368,7 +1368,8 @@ function render(){
    (matching||sheet.querySelector(".stage-sheet-head button"))?.focus({preventScroll:true});
   }
   updateDayClock();
-  startPixelStage(app.querySelector("[data-stage-canvas]"),getStageView(run,sceneWorldId));
+  const pixelView=getStageView(run,sceneWorldId);
+  startPixelStage(app.querySelector("[data-stage-canvas]"),adventure&&!scenePanel&&!pendingDecisions(run).length?{...pixelView,paused:false}:pixelView);
   return;
  }
  const focus=inQuickStart();
