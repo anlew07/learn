@@ -73,7 +73,7 @@ test("patrol restores combat and waits after it", async ({ page }) => {
   await toggle.tap();
   const encounter = async () => (await readRun(page)).pendingEncounter;
   await expect.poll(encounter, { timeout: 35_000 }).toBeNull();
-  const saved = (await readRun(page));
+  const saved = await readRun(page);
   expect(saved.day).toBe(2);
   expect(saved.paused).toBe(true);
   expect(saved.lastAction.intent.actionId).toBe("fight");
