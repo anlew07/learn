@@ -1,4 +1,5 @@
 // Read-only opportunity projection. No clock, random stream or state mutation.
+export const ACTION_MODE = "opportunity-v1";
 const ACTIONS = Object.freeze(["gather", "explore", "fight"]);
 function hash(value) {
   let n = 2166136261;
@@ -29,7 +30,7 @@ export function listActionOpportunities(run, worldNumber) {
       worldNumber, worldId: world.id, day: run.day, actionId,
       execution: actionId === "fight" && world.id === "lingzai" ? "encounter" : "ordinary",
     };
-  });
+  }).filter(option => !(option.execution === "encounter" && world.tacticalAssist));
 }
 
 // Reconstruct the intent from authoritative state; never trust client rewards.
@@ -40,4 +41,14 @@ export function validateActionOpportunity(run, selection) {
   const intent = listActionOpportunities(run, selection.worldNumber)
     .find(option => option.id === selection.id);
   return intent ? { ok: true, intent } : { ok: false, error: "stale-or-unavailable" };
+}
+
+export function getPendingActionIntent(run) {
+  const pending = run?.pendingEncounter;
+  if (run?.actionMode !== ACTION_MODE || !pending ||
+      pending.controller !== "ai" || pending.missionId !== "safe") return null;
+  const result = validateActionOpportunity({ ...run, pendingEncounter: null }, pending.actionIntent);
+  if (!result.ok || result.intent.execution !== "encounter" ||
+      result.intent.worldId !== pending.worldId || result.intent.day !== pending.day) return null;
+  return result.intent;
 }

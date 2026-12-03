@@ -1,6 +1,7 @@
 import { getMany, setMany } from "idb-keyval";
 import { LEGACY_DOCTRINES } from "../config/legacy-doctrines.js";
 import { isValidSortieSkillLevels } from "../config/sortie-data.js";
+import { ACTION_MODE, getPendingActionIntent } from "../systems/action-opportunities.js";
 
 const LEGACY_IDS = new Set(LEGACY_DOCTRINES.map((item) => item.id));
 
@@ -152,6 +153,9 @@ export function assertRestorableSnapshot({ run, profile }, version) {
       typeof run.active !== "boolean" ||
       typeof run.paused !== "boolean" ||
       (run.autoAdvance !== undefined && typeof run.autoAdvance !== "boolean") ||
+      (run.actionMode !== undefined && run.actionMode !== ACTION_MODE) ||
+      (run.actionMode === ACTION_MODE && run.pendingEncounter && !getPendingActionIntent(run)) ||
+      (run.actionMode === undefined && run.pendingEncounter?.actionIntent !== undefined) ||
       (run.encounterPreference !== undefined &&
         !["ask", "player", "ai"].includes(run.encounterPreference)) ||
       (run.pendingEncounter !== undefined &&
