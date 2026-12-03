@@ -8,15 +8,14 @@ async function readRun(page) {
 async function startActionRun(page) {
   await page.clock.install();
   await page.goto("/?action=1");
-  const start = page.locator('[data-action="new-run"]');
-  await start.tap();
+  await page.locator('[data-action="new-run"]').tap();
   const mode = async () => (await readRun(page))?.actionMode;
   await expect.poll(mode).toBe("opportunity-v1");
-  await expect(page.locator("[data-action-opportunities]")).toBeVisible();
+  await expect(page.locator("[data-adventure-controls]")).toBeVisible();
 }
 
-async function tapOpportunity(page, action) {
-  const button = page.locator('[data-opportunity="' + action + '"]');
+async function tapStart(page) {
+  const button = page.locator('[data-action="start-adventure"]');
   await expect(button).toBeVisible();
   const bounds = await button.boundingBox();
   expect(bounds).not.toBeNull();
@@ -35,30 +34,31 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 430, height: 932 },
 ]) {
-  test(`idle and gather at ${viewport.width}px`, async ({ page }) => {
+  test(`one tap starts adventure at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await startActionRun(page);
-    await expect(page.locator("[data-opportunity]")).toHaveCount(3);
+    await expect(page.locator("[data-opportunity]")).toHaveCount(0);
     await expect(page.locator('[data-action="toggle"]')).toHaveCount(0);
     await expect(page.locator(".stage-time-progress")).toHaveCount(0);
     await page.clock.fastForward(60_000);
     expect((await readRun(page)).day).toBe(1);
-    await tapOpportunity(page, "gather");
-    await expect.poll(async () => (await readRun(page)).day).toBe(2);
+    await tapStart(page);
+    await expect.poll(async () => (await readRun(page)).day).toBeGreaterThan(2);
     const saved = await readRun(page);
     expect(saved.lastAction.intent.actionId).toBe("gather");
-    await expect(page.locator("[data-action-receipt]")).toContainText("搜寻物资");
     await page.goto("/");
-    await expect(page.locator("[data-action-opportunities]")).toBeVisible();
+    await page.clock.fastForward(60_000);
+    expect((await readRun(page)).day).toBe(saved.day);
     expect((await readRun(page)).lastAction).toEqual(saved.lastAction);
-    expect((await readRun(page)).day).toBe(2);
   });
 }
 
-test("patrol restores combat and waits after it", async ({ page }) => {
+test("autonomous patrol restores without renewing permission", async ({
+  page,
+}) => {
   test.setTimeout(60_000);
   await startActionRun(page);
-  await tapOpportunity(page, "fight");
+  await tapStart(page);
   await expect(page.locator("[data-encounter-screen]")).toBeVisible();
   await expect(page.locator("[data-encounter-joystick]")).toHaveCount(0);
   const toggle = page.locator('[data-action="encounter-toggle"]');
@@ -67,6 +67,7 @@ test("patrol restores combat and waits after it", async ({ page }) => {
   await expect.poll(async () => (await readRun(page)).paused).toBe(true);
   const pending = (await readRun(page)).pendingEncounter;
   expect(pending.actionIntent.actionId).toBe("fight");
+  const day = (await readRun(page)).day;
   await page.reload();
   await expect(toggle).toHaveText("继续战斗");
   expect((await readRun(page)).pendingEncounter.id).toBe(pending.id);
@@ -74,10 +75,10 @@ test("patrol restores combat and waits after it", async ({ page }) => {
   const encounter = async () => (await readRun(page)).pendingEncounter;
   await expect.poll(encounter, { timeout: 35_000 }).toBeNull();
   const saved = await readRun(page);
-  expect(saved.day).toBe(2);
+  expect(saved.day).toBe(day + 1);
   expect(saved.paused).toBe(true);
   expect(saved.lastAction.intent.actionId).toBe("fight");
-  await expect(page.locator("[data-action-opportunities]")).toBeVisible();
+  await expect(page.locator("[data-adventure-controls]")).toBeVisible();
   await page.clock.fastForward(60_000);
-  expect((await readRun(page)).day).toBe(2);
+  expect((await readRun(page)).day).toBe(day + 1);
 });
