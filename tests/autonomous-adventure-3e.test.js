@@ -54,7 +54,7 @@ describe("bounded autonomous adventure", () => {
     for (let i=0;i<ADVENTURE_LIMIT;i++) adventure = consumeAdventureAction(adventure);
     expect(adventureStopReason(adventure,run)).toBe("limit");
     expect(adventureStopReason(adventure,{...run,active:false})).toBe("ended");
-    expect(JSON.stringify(run)).not.toContain('"remaining":');
+    expect(run).not.toHaveProperty("adventure");
   });
   it("never selects an archived or not yet arrived instance", () => {
     const run = fresh();
