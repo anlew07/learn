@@ -14,6 +14,9 @@ export const BLESSINGS = Object.freeze([
   {id:"purify",name:"净灵之息",detail:"真实战斗胜利额外降低 0.6% 危机",winRelief:0.6},
   {id:"salvage",name:"拾遗妙法",detail:"真实战斗拾到碎片时额外获得 1 灵石",shardStone:1},
   {id:"resilience",name:"不屈心印",detail:"真实战斗失利仍获得 1 经验",lossXp:1},
+  {id:"orbit",name:"环身剑阵",detail:"每 3 秒对 90 范围内所有敌人造成 1 伤害",orbit:1},
+  {id:"frost",name:"寒霜结界",detail:"100 范围内敌人移动减慢 25%",frost:0.75},
+  {id:"renewal",name:"回春印",detail:"每实际击退 5 名敌人恢复 1 生命",renewal:1},
 ].map(Object.freeze));
 export const blessingById = id => BLESSINGS.find(b=>b.id===id);
 
@@ -28,12 +31,12 @@ export function getWorldBlessings(run,world) {
 export function blessingEffects(ids) {
   if (!isValidBlessings(ids)) throw Error("Invalid blessings");
   const effects={weaponDamage:0,cooldown:1,range:0,hp:0,speed:1,pickup:0,
-    gather:0,explore:0,winXp:0,winRelief:0,shardStone:0,lossXp:0};
+    gather:0,explore:0,winXp:0,winRelief:0,shardStone:0,lossXp:0,orbit:0,frost:1,renewal:0};
   for(const id of ids||[]){
     const blessing=blessingById(id);
     for(const key of Object.keys(effects)){
       if(blessing[key]===undefined)continue;
-      if(key==="cooldown"||key==="speed") effects[key]*=blessing[key];
+      if(key==="cooldown"||key==="speed"||key==="frost") effects[key]*=blessing[key];
       else effects[key]+=blessing[key];
     }
   }
