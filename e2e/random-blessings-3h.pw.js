@@ -17,12 +17,12 @@ async function tapAtCenter(page, button) {
   await page.touchscreen.tap(point.x, point.y);
 }
 
-for (const width of [320, 390]) {
+for (const width of [320, 390, 430]) {
   test(`random blessing survives reload at ${width}px`, async ({ page }) => {
     test.setTimeout(75_000);
     await page.setViewportSize({
       width,
-      height: width === 320 ? 568 : 844,
+      height: width === 320 ? 568 : width === 390 ? 844 : 932,
     });
     await page.goto("/?blessings=1");
     await page.locator('[data-action="new-run"]').tap();
@@ -38,13 +38,13 @@ for (const width of [320, 390]) {
     expect(saved.kind).toBe("blessing");
     expect(new Set(saved.options).size).toBe(3);
     await page.reload();
-    if (!(await offer.isVisible())) {
-      const events = page.locator('.stage-nav-action[data-panel="event"]');
-      await tapAtCenter(page, events);
-    }
+    // Session acquisition and save restoration are asynchronous. The
+    // pending decision opens itself; do not tap the nav behind its modal.
+    await expect(offer).toBeVisible();
     await expect(options).toHaveCount(3);
+    await expect(options.first()).toBeEnabled();
     expect((await readRun(page)).worlds[0].build.pending).toEqual(saved);
-    const index = width === 320 ? 0 : 1;
+    const index = width === 320 ? 0 : width === 390 ? 1 : 2;
     const chosen = saved.options[index];
     await tapAtCenter(page, options.nth(index));
     const owned = async () => (await readRun(page)).worlds[0].flags.blessings;
