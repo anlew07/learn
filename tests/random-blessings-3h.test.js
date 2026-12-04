@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import Engine from "../src/engine.js";
-import { BLESSINGS, BLESSING_LIMIT, drawBlessings, isValidBlessings } from "../src/config/blessings.js";
+import { BLESSINGS, BLESSING_LIMIT, drawBlessings, isValidBlessings, activeBlessingCombos, nextBlessingCombos, blessingEffects } from "../src/config/blessings.js";
 import { createSortie, stepSortie } from "../src/systems/sortie-sim.js";
 import { replaySortieProgress } from "../src/systems/sortie-trace.js";
 import { advanceAutoEncounter, getOwnedAutoEncounterSkills } from "../src/systems/auto-encounter.js";
 import { listActionOpportunities } from "../src/systems/action-opportunities.js";
+import { pendingDecisions } from "../src/presentation/decision-attention.js";
 import { selectAdventureOpportunity } from "../src/systems/autonomous-adventure.js";
 import { assertRestorableSnapshot } from "../src/services/persistence.js";
 
@@ -104,6 +105,73 @@ describe("3H random blessing content",()=>{
     }
     expect(b.enemies[0].x).toBeGreaterThan(a.enemies[0].x);
   });
+  it("combines compatible blessings in actual combat without repeated grants",()=>{
+    expect(nextBlessingCombos(["frost"],"orbit").map(c=>c.id)).toEqual(["ice-sword"]);
+    expect(nextBlessingCombos(["frost","orbit"],"orbit")).toEqual([]);
+    expect(activeBlessingCombos(["ward","renewal"]).map(c=>c.id)).toEqual(["life-seal"]);
+    expect(blessingEffects(["magnet","salvage"]).shardStone).toBe(2);
+    expect(blessingEffects(["salvage"]).shardStone).toBe(1);
+    for(const paired of [false,true]){
+      const battle=createSortie("combo",0,0,"safe",{blessings:paired?["orbit","frost","ward","renewal"]:["orbit","renewal"]});
+      battle.tick=179;battle.nextShotTick=999;battle.defeated=4;battle.hero.hp=4;
+      battle.enemies=[{id:99,kind:"shade",x:battle.hero.x+110,y:battle.hero.y,hp:1}];
+      stepSortie(battle);
+      expect(battle.defeated).toBe(paired?5:4);
+      expect(battle.hero.hp).toBe(paired?6:4);
+    }
+  });
+  it("compares two ordinary random-choice paths across complete first-world runs",()=>{
+    const rows=[];
+    for(let i=0;i<12;i++)for(const choiceIndex of [0,1]){
+      let run=Engine.freshBlessingRun("3h-"+i,1,true,"",0);
+      const offers=[],owned=[],combos=[];
+      let actions=0,battles=0,losses=0,events=0,decisions=0;
+      while(run.active&&run.worlds[0].status==="running"&&actions<80){
+        const next=pendingDecisions(run)[0];
+        if(next){
+          const w=Engine.byId(run,next.worldId);
+          let args;
+          if(next.kind==="build"){
+            const offer=w.build.pending;
+            if(offer.kind==="blessing"){
+              expect(offer.options).toHaveLength(3);
+              expect(offer.options.every(id=>!owned.includes(id))).toBe(true);
+              offers.push([...offer.options]);
+              const pick=offer.options[choiceIndex];
+              owned.push(pick);
+              args=[w.id,pick,false];
+            }else args=[w.id,offer.options[0],false];
+          }else{
+            const pick=Engine.previewMajorEvent(run,w).options.find(o=>o.available);
+            expect(pick).toBeTruthy();
+            args=[w.id,pick.id];events++;
+          }
+          expect(Engine.applyCommand(run,{operationId:"natural-"+(++decisions),type:next.kind,args}).ok).toBe(true);
+          continue;
+        }
+        const choice=selectAdventureOpportunity(run);
+        expect(choice).toBeTruthy();
+        run=fight(run,choice);actions++;
+        if(run.lastAction?.battle){battles++;if(run.lastAction.battle.outcome!=="won")losses++;}
+        if(actions===12)run=Engine.restore(copy(run));
+      }
+      const w=run.worlds[0];
+      expect(w.flags.blessings||[]).toEqual(owned);
+      expect(owned.length).toBeLessThanOrEqual(BLESSING_LIMIT);
+      expect(new Set(owned).size).toBe(owned.length);
+      combos.push(...activeBlessingCombos(owned).map(c=>c.id));
+      assertRestorableSnapshot({run,profile:null},Engine.VERSION);
+      if(w.status==="saved"){
+        expect(run.worlds.filter(x=>x.status==="running")).toHaveLength(2);
+        expect(run.worlds.filter(x=>x.status==="running").every(x=>!x.flags.blessings)).toBe(true);
+      }
+      rows.push({seed:i,choiceIndex,actions,battles,losses,events,offers:offers.length,owned,combos,status:w.status,resource:w.resource,danger:w.d});
+    }
+    console.log("3H complete builds "+JSON.stringify(rows));
+    expect(rows).toHaveLength(24);
+    expect(rows.every(r=>r.offers>=2)).toBe(true);
+    expect(new Set(rows.map(r=>r.owned.slice().sort().join(","))).size).toBeGreaterThan(12);
+  },120000);
   it("keeps old runs and old trace snapshot shape unchanged",()=>{
     const run=Engine.freshActionRun("3h-legacy",1,true,"",0);
     expect(run.blessingMode).toBeUndefined();
