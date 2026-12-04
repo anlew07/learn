@@ -13,6 +13,7 @@ const TITLES = Object.freeze({
   fusion: "灵魂借力",
   event: "处理重大事件",
   build: "选择战技",
+  investSkill: "战技强化",
   echo: "使用世界回响",
 });
 
