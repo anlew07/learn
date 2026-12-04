@@ -4,6 +4,7 @@ import { replaySortieTrace, sortieIdentity, sortieSeed, sortieTraceFingerprint }
 import { previewSortieRewards } from "./systems/sortie-rewards.js";
 import { SORTIE, isValidSortieSkillLevels } from "./config/sortie-data.js";
 import { getAutoEncounterSkillLevels } from "./systems/auto-encounter.js";
+import { BLESSING_MODE, BLESSING_LIMIT, blessingById, blessingEffects, drawBlessings, getWorldBlessings, isValidBlessings } from "./config/blessings.js";
 import { WORLDS, POWERS, COMBOS, THRESHOLDS, LABELS } from "./config/game-data.js";
 import { BALANCE, dailyDoomPressure } from "./config/balance.js";
 import { selectAutonomousAction } from "./systems/action-policy.js";
@@ -99,6 +100,9 @@ const MultiworldEngine = (function () {
     var s=fresh(...args);
     s.actionMode=ACTION_MODE;s.autoAdvance=false;s.paused=true;
     return s;
+  }
+  function freshBlessingRun(...args){
+    var s=freshActionRun(...args);s.blessingMode=BLESSING_MODE;return s;
   }
   function byId(s,id){
     var matches=s.worlds.filter(function(w){return w.id===id;});
@@ -245,6 +249,7 @@ const MultiworldEngine = (function () {
         w.flags["p"+v]=true;
         w.milestones.push(v);
         log(s,w.id,"主线进展："+names[v]+"（"+v+"%）。","major");
+        if(v===30&&getWorldBlessings(s,w)!==undefined)offerBuild(s,w,"首次发现灵脉规律");
         if(v===65)offerBuild(s,w,"主线定位完成");
       }
     });
@@ -252,6 +257,16 @@ const MultiworldEngine = (function () {
   function addProgress(s,w,value){w.p=r2(clamp(w.p+value,0,100));milestone(s,w);}
   function addD(w,value){w.d=r2(clamp(w.d+value,0,100));}
   function offerBuild(s,w,reason) {
+    var blessings=getWorldBlessings(s,w);
+    if(blessings!==undefined){
+      if(!s.waves||w.status!=="running"||blessings.length>=BLESSING_LIMIT||w.build.triggers[reason]||w.build.pending)return;
+      var options=drawBlessings(blessings,()=>random(w,"buildRng"));
+      if(!options.length)return;
+      w.build.triggers[reason]=true;
+      w.build.pending={id:w.id+"/blessing/"+(++s.sequence),kind:"blessing",reason:reason,options:options,due:s.day+2};
+      log(s,w.id,"获得随机祝福，选择一项持续强化本世界分身。","major");
+      return;
+    }
     if(!s.waves||w.status!=="running"||w.build.count>=3||w.build.triggers[reason])return;
     w.build.triggers[reason]=true;
     if(w.build.pending){return;} // no queue: optional opportunities may be skipped
@@ -269,6 +284,14 @@ const MultiworldEngine = (function () {
     var w=byId(s,worldId);
     if(!w||!w.build.pending||w.status!=="running")return {ok:false,error:"没有可用的战技选择"};
     if(w.build.pending.options.indexOf(powerId)<0)return {ok:false,error:"不在本次候选列表"};
+    if(w.build.pending.kind==="blessing"){
+      var blessings=getWorldBlessings(s,w);
+      if(!blessings||!isValidBlessings(blessings)||blessings.length>=BLESSING_LIMIT||blessings.includes(powerId)||!blessingById(powerId))return {ok:false,error:"祝福不可选择"};
+      w.flags.blessings=[...blessings,powerId];w.build.count++;w.build.pending=null;
+      recordBuildChoice(w,automatic,false);
+      log(s,w.id,"获得祝福："+blessingById(powerId).name+"。","major");
+      return {ok:true};
+    }
     var p=POWERS[w.id].find(function(x){return x.id===powerId;});
     var arr=w.build[p.slot],entry=arr.find(function(a){return a.id===p.id;});
     if(entry){if(entry.lv>=2)return {ok:false,error:"战技已达到当前上限"};entry.lv++;}
@@ -338,6 +361,7 @@ const MultiworldEngine = (function () {
   function autoBuild(s,w) {
     if(!w.build.pending||w.build.pending.due>s.day)return;
     var opts=w.build.pending.options;
+    if(w.build.pending.kind==="blessing"){chooseBuild(s,w.id,opts[0],true);return;}
     var ranked=opts.map(function(id){
       var p=POWERS[w.id].find(function(x){return x.id===id;});
       var score=w.strategy==="clear"?(p.kind==="clear"?3:1):w.strategy==="growth"?(p.kind==="loot"?3:1):(p.kind==="defense"?3:1);
@@ -473,13 +497,14 @@ const MultiworldEngine = (function () {
 
   function doAction(s,w,action){
     recordWorldAction(w,action);
+    const effects=blessingEffects(getWorldBlessings(s,w));
     w.action=action;
     if(action==="growth"){
       w.action=w.id==="lingzai"?"吸纳灵气":w.id==="zombie"?"战斗训练":"吸收进化感悟";
       produce(s,w,"xp",BALANCE.actions.trainingExperience);
     }else if(action==="gather"){
       w.action=w.id==="lingzai"?"寻找灵石":w.id==="zombie"?"搜刮废土":"搜集进化结晶";
-      produce(s,w,"resource",BALANCE.actions.gatheringResources);produce(s,w,"xp",0.2);
+      produce(s,w,"resource",BALANCE.actions.gatheringResources+effects.gather);produce(s,w,"xp",0.2);
     }else if(action==="fight"){
       if(threatActive(w)&&w.level>=2&&w.threat.progress<2){
         w.threat.progress++;produce(s,w,"xp",3);produce(s,w,"resource",1);addD(w,-0.6);
@@ -497,7 +522,7 @@ const MultiworldEngine = (function () {
       }
     }else if(action==="explore"){
       w.action=w.id==="lingzai"?"调查灵脉":w.id==="zombie"?"追踪感染源":"追查兽王";
-      addProgress(s,w,BALANCE.actions.explorationProgress);produce(s,w,"xp",0.5);optionalEvent(s,w);
+      addProgress(s,w,BALANCE.actions.explorationProgress+effects.explore);produce(s,w,"xp",0.5);optionalEvent(s,w);
     }else if(action==="rescue"){
       w.action=w.id==="lingzai"?"准备灵脉封印":w.id==="zombie"?"准备母巢净化":"准备兽王应对";
       addProgress(s,w,BALANCE.actions.preparationProgress);produce(s,w,"xp",0.2);
@@ -628,11 +653,16 @@ const MultiworldEngine = (function () {
             "本日主要行动由独立出击结算替代，不再执行其他自动行动",
           alternatives:[]
         };
-        if(sortie.stones)produce(s,w,"resource",sortie.stones);
-        if(sortie.experience)produce(s,w,"xp",sortie.experience);
+        const blessings=getWorldBlessings(s,w),effects=blessingEffects(blessings);
+        const stones=sortie.stones+(sortie.collectedShards>0?effects.shardStone:0);
+        const experience=sortie.experience+(sortie.outcome==="won"?effects.winXp:sortie.outcome==="lost"?effects.lossXp:0);
+        if(stones)produce(s,w,"resource",stones);
+        if(experience)produce(s,w,"xp",experience);
         if(sortie.progress)addProgress(s,w,sortie.progress);
         // A real victory advances the existing threat contract, without a second loot payout.
         if(formalEncounter&&sortie.outcome==="won"){
+          if(effects.winRelief)addD(w,-effects.winRelief);
+          if(blessings!==undefined)offerBuild(s,w,"首次实战胜利");
           if(clearingThreat){
             w.threat.progress++;addD(w,-0.6);
             if(w.threat.progress>=2){w.queuedBoss=true;w.threat.status="awaiting_alpha";log(s,w.id,"巢群外围已肃清，首领挑战即将开启。","major");}
@@ -640,11 +670,11 @@ const MultiworldEngine = (function () {
         }
         w.lastSortie={
           day:s.day,outcome:sortie.outcome,defeated:sortie.defeated,
-          collectedShards:sortie.collectedShards,stones:sortie.stones,
-          experience:sortie.experience,progress:sortie.progress
+          collectedShards:sortie.collectedShards,stones:stones,
+          experience:experience,progress:sortie.progress
         };
         log(s,w.id,"雾谷出击完成："+(sortie.outcome==="won"?"结界已维持":"已返回营地")+
-          "；拾取"+sortie.collectedShards+"碎片，实得灵石"+sortie.stones+"。","battle");
+          "；拾取"+sortie.collectedShards+"碎片，实得灵石"+stones+"。","battle");
       }else if(actionIntent&&w.worldNumber===actionIntent.worldNumber){
         w.lastDecision={day:s.day,actionId:actionIntent.actionId,reason:"玩家选择当前行动",alternatives:[]};
         doAction(s,w,actionIntent.actionId);
@@ -752,7 +782,7 @@ const MultiworldEngine = (function () {
     if(s?.actionMode===ACTION_MODE)return actionRequired();
     return settleSortieTransaction(s,request,false);
   }
-  function settleSortieTransaction(s,request,formalEncounter,combatLevel,skillLevels){
+  function settleSortieTransaction(s,request,formalEncounter,combatLevel,skillLevels,blessings){
     combatLevel=combatLevel??1;
     if(!s||!request||typeof request.sortieId!=="string"||
       !Array.isArray(request.actions))return {ok:false,error:"出击结算参数无效"};
@@ -778,7 +808,7 @@ const MultiworldEngine = (function () {
     if(missionId===null||(request.missionId!==undefined&&request.missionId!==missionId)){
       return {ok:false,error:"Invalid sortie mission receipt"};
     }
-    var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,"auto",combatLevel,skillLevels);
+    var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,"auto",combatLevel,skillLevels,blessings);
     if(!verified.ok)return {ok:false,error:verified.error};
     var reward=previewSortieRewards(verified.battle,{bankObjectiveOnRetreat:formalEncounter});
     if(!reward)return {ok:false,error:"战斗未完成"};
@@ -1026,6 +1056,7 @@ const MultiworldEngine = (function () {
       id:sortieIdentity(s),worldId:worldId,day:s.day,
       combatLevel:encounterCombatLevel(s,world),
       skillLevels:getAutoEncounterSkillLevels(world.build),
+      ...(getWorldBlessings(s,world)!==undefined?{blessings:[...getWorldBlessings(s,world)]}:{}),
       seed:sortieSeed(s),danger:world.d,forgeLevel:forgeLevel,missionId:missionId,
       reason:preview.reason,actions:[],controller:"choice"
     };
@@ -1105,6 +1136,7 @@ const MultiworldEngine = (function () {
     if(!world||world.status!=="running"||world.d!==pending.danger||world.retreat||
       pending.forgeLevel!==currentForgeLevel||pending.missionId!==currentMissionId||
       (pending.combatLevel!==undefined&&combatLevel!==encounterCombatLevel(s,world))||
+      !isValidBlessings(pending.blessings)||JSON.stringify(pending.blessings)!==JSON.stringify(getWorldBlessings(s,world))||
       !isValidSortieSkillLevels(pending.skillLevels)||
       (pending.skillLevels!==undefined&&SORTIE.skills.options.some(id=>pending.skillLevels[id]!==getAutoEncounterSkillLevels(world.build)[id])))
       return {ok:false,error:"遭遇期间世界或战斗准备状态发生变化，拒绝结算"};
@@ -1120,7 +1152,7 @@ const MultiworldEngine = (function () {
     if(s.waves&&world.tacticalAssist?.kind===TACTICAL_ASSIST.id)return encounterLocked();
     var result=settleSortieTransaction(s,{
       sortieId:pending.id,actions:pending.actions,missionId:pending.missionId
-    },true,combatLevel,pending.skillLevels);
+    },true,combatLevel,pending.skillLevels,pending.blessings);
     if(!result.ok)return result;
     var next=result.replayed?JSON.parse(JSON.stringify(s)):result.run;
     next.pendingEncounter=null;
@@ -1135,7 +1167,7 @@ const MultiworldEngine = (function () {
   }
 
   return {VERSION:VERSION,WORLDS:WORLDS,POWERS:POWERS,COMBOS:COMBOS,LABELS:LABELS,THRESHOLDS:THRESHOLDS,
-    fresh:fresh,freshActionRun:freshActionRun,executeOpportunity:executeOpportunity,restore:restore,step:step,previewNextAction:previewNextAction,beginEncounter:(s,id)=>beginEncounter(s,id),
+    fresh:fresh,freshActionRun:freshActionRun,freshBlessingRun:freshBlessingRun,executeOpportunity:executeOpportunity,restore:restore,step:step,previewNextAction:previewNextAction,beginEncounter:(s,id)=>beginEncounter(s,id),
     setEncounterMission:setEncounterMission,setEncounterMode:setEncounterMode,handoffEncounterToAI:handoffEncounterToAI,
     settleEncounter:settleEncounter,settleSortie:settleSortie,byId:byId,info:info,advise:advise,availableAP:availableAP,chooseBuild:outsideEncounter(chooseBuild),
     setStrategy:outsideEncounter(setStrategy),retreat:outsideEncounter(retreat),exitRetreat:outsideEncounter(exitRetreat),aid:outsideEncounter(aid),fuse:outsideEncounter(fuse),
