@@ -1,4 +1,5 @@
 import { SORTIE } from "../config/sortie-data.js";
+import { blessingEffects } from "../config/blessings.js";
 
 export const TICK_MS = 1000 / SORTIE.ticksPerSecond;
 export const DURATION_TICKS = SORTIE.durationSeconds * SORTIE.ticksPerSecond;
@@ -42,12 +43,15 @@ export function createSortie(seed = "lingzai-demo", danger = 0, forgeLevel = 0, 
   const safeDanger = clamp(Number.isFinite(danger) ? danger : 0, 0, 100);
   if (!Number.isInteger(forgeLevel) || forgeLevel < 0 ||
     forgeLevel > SORTIE.forge.maxLevel) throw new Error("Invalid forge level");
+  const blessings=options?.blessings;
+  const effects=blessingEffects(blessings);
   return {
+    ...(blessings!==undefined?{blessings:[...blessings],blessingEffects:effects}:{}),
     seed: String(seed), rng: hashSeed(seed), danger: safeDanger, tick: 0, remainderMs: 0,
     skillReleaseMode, combatLevel, skillLevels,
-    maxHp: SORTIE.player.hp + combatLevel - 1,
-    forgeLevel, weaponDamage: SORTIE.weapon.damage + forgeLevel * SORTIE.forge.damageBonus,
-    hero: { x: SORTIE.player.x, y: SORTIE.player.y, hp: SORTIE.player.hp + combatLevel - 1, invulnerable: 0 },
+    maxHp: SORTIE.player.hp + combatLevel - 1 + effects.hp,
+    forgeLevel, weaponDamage: SORTIE.weapon.damage + forgeLevel * SORTIE.forge.damageBonus + effects.weaponDamage,
+    hero: { x: SORTIE.player.x, y: SORTIE.player.y, hp: SORTIE.player.hp + combatLevel - 1 + effects.hp, invulnerable: 0 },
     enemies: [], shots: [], hostileShots: [], schedule: makeSchedule(safeDanger), nextSpawn: 0,
     drops: [], collectedShards: 0,
     skillOffered: false, skillChoicePending: false, skillId: null,
@@ -77,7 +81,7 @@ function moveHero(battle, input) {
   const dy = Number.isFinite(input?.y) ? input.y : 0;
   const magnitude = Math.hypot(dx, dy);
   if (!magnitude) return;
-  const speed = SORTIE.player.speed / SORTIE.ticksPerSecond / Math.max(1, magnitude);
+  const speed = SORTIE.player.speed * (battle.blessingEffects?.speed ?? 1) / SORTIE.ticksPerSecond / Math.max(1, magnitude);
   const radius = SORTIE.player.radius;
   battle.hero.x = clamp(battle.hero.x + dx * speed, radius, SORTIE.width - radius);
   battle.hero.y = clamp(battle.hero.y + dy * speed, radius, SORTIE.height - radius);
@@ -85,7 +89,7 @@ function moveHero(battle, input) {
 function fire(battle) {
   if (battle.tick < battle.nextShotTick) return;
   const target = battle.enemies.map((enemy) => ({ enemy, range: distance(battle.hero, enemy) }))
-    .filter(({ range }) => range <= SORTIE.weapon.range)
+    .filter(({ range }) => range <= SORTIE.weapon.range + (battle.blessingEffects?.range ?? 0))
     .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)[0];
   if (!target) return;
   const dx = (target.enemy.x - battle.hero.x) / Math.max(0.001, target.range);
@@ -97,13 +101,14 @@ function fire(battle) {
     ttl: SORTIE.weapon.lifetimeSeconds * SORTIE.ticksPerSecond,
   });
   battle.fired++;
-  battle.nextShotTick = battle.tick + Math.round(SORTIE.weapon.cooldownSeconds * SORTIE.ticksPerSecond);
+  battle.nextShotTick = battle.tick + Math.round(SORTIE.weapon.cooldownSeconds * (battle.blessingEffects?.cooldown ?? 1) * SORTIE.ticksPerSecond);
 }
 function damageEnemy(battle, enemy, damage) {
   if (enemy.hp <= 0) return;
   enemy.hp = Math.max(0, enemy.hp - damage);
   if (enemy.hp === 0) {
     battle.defeated++;
+    if(battle.blessingEffects?.renewal&&battle.defeated%5===0)battle.hero.hp=Math.min(battle.maxHp,battle.hero.hp+battle.blessingEffects.renewal);
     if (battle.defeated % SORTIE.rewards.defeatedPerShard === 0) {
       // The actual defeated position matters: players must approach the fragment.
       battle.drops.push({ id: enemy.id, x: enemy.x, y: enemy.y });
@@ -114,7 +119,7 @@ function damageEnemy(battle, enemy, damage) {
 function collectFragments(battle) {
   const uncollected = [];
   for (const drop of battle.drops) {
-    if (distance(drop, battle.hero) <= SORTIE.rewards.pickupRadius) {
+    if (distance(drop, battle.hero) <= SORTIE.rewards.pickupRadius + (battle.blessingEffects?.pickup ?? 0)) {
       battle.collectedShards++;
     } else {
       uncollected.push(drop);
@@ -123,6 +128,15 @@ function collectFragments(battle) {
   battle.drops = uncollected;
 }
 
+function applyBlessingEffects(battle) {
+  if(!battle.blessingEffects?.orbit||battle.tick%(3*SORTIE.ticksPerSecond)!==0)return;
+  const targets=battle.enemies.filter(e=>e.hp>0&&distance(e,battle.hero)<=(battle.blessingEffects.orbitRadius??90));
+  if(targets.length){
+    battle.flashTargets=targets.map(({x,y})=>({x,y}));battle.flashUntil=battle.tick+15;
+    for(const enemy of targets)damageEnemy(battle,enemy,1);
+    battle.enemies=battle.enemies.filter(e=>e.hp>0);
+  }
+}
 function applySkillEffects(battle) {
   if (battle.skillReleaseMode === "manual") return;
   if (battle.skillId === "thunder" && battle.tick >= battle.thunderNextTick) {
@@ -181,7 +195,8 @@ function advanceEnemies(battle) {
     const dx = battle.hero.x - enemy.x;
     const dy = battle.hero.y - enemy.y;
     const len = Math.max(0.001, Math.hypot(dx, dy));
-    const step = Math.min(len, SORTIE.enemies[enemy.kind].speed / SORTIE.ticksPerSecond);
+    const slow=len<=100?(battle.blessingEffects?.frost??1):1;
+    const step = Math.min(len, SORTIE.enemies[enemy.kind].speed * slow / SORTIE.ticksPerSecond);
     enemy.x += dx / len * step; enemy.y += dy / len * step;
   }
 }
@@ -300,6 +315,7 @@ export function stepSortie(battle, input = { x: 0, y: 0 }) {
   fire(battle);
   advanceShots(battle);
   applySkillEffects(battle);
+  applyBlessingEffects(battle);
   collectFragments(battle);
   const projectile = advanceHostileShots(battle);
   const touchingEnemies = battle.enemies.filter((enemy) =>
