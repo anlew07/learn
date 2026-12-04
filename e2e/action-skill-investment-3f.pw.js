@@ -14,7 +14,9 @@ async function seedEarnedCheckpoint(page) {
       await import("/src/presentation/decision-attention.js");
     const { advanceAutoEncounter, getOwnedAutoEncounterSkills } =
       await import("/src/systems/auto-encounter.js");
-    const { replaySortieProgress } = await import("/src/systems/sortie-trace.js");
+    const { replaySortieProgress } = await import(
+      "/src/systems/sortie-trace.js"
+    );
     const { saveRepository, assertRestorableSnapshot } =
       await import("/src/services/persistence.js");
     let run = Engine.freshActionRun("3d-natural-0", 1, true, "", 0);
@@ -202,7 +204,8 @@ for (const width of [320, 390]) {
     );
     await tapVisible(page, close);
     await tapVisible(page, page.locator('[data-action="start-adventure"]'));
-    const encounter = async () => (await getSavedState(page)).run.pendingEncounter;
+    const encounter = async () =>
+      (await getSavedState(page)).run.pendingEncounter;
     await expect.poll(encounter).not.toBeNull();
     expect((await encounter()).skillLevels.thunder).toBe(2);
   });
