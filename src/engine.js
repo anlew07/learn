@@ -8,6 +8,7 @@ import { WORLDS, POWERS, COMBOS, THRESHOLDS, LABELS } from "./config/game-data.j
 import { BALANCE, dailyDoomPressure } from "./config/balance.js";
 import { selectAutonomousAction } from "./systems/action-policy.js";
 import { ACTION_MODE, validateActionOpportunity, getPendingActionIntent } from "./systems/action-opportunities.js";
+import { investSkill } from "./systems/skill-investment.js";
 import { computeWaveBonuses } from "./systems/wave-combat.js";
 import { TACTICAL_ASSIST, previewTacticalAssist, tacticalAssistImpact } from "./systems/tactical-assist.js";
 import { simulateSurvivorWaves, nextSurvivorFrenzy, applyFrenzyCaps } from "./systems/survivor-waves.js";
@@ -930,6 +931,7 @@ const MultiworldEngine = (function () {
       fusion:fuse,
       event:resolveEvent,
       build:chooseBuild,
+      investSkill:investSkill,
       echo:useEcho
     };
     if(!Object.prototype.hasOwnProperty.call(handlers,command.type)){

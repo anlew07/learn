@@ -7,6 +7,7 @@ import { applyTextSize, readTextSize, setTextSize, supportPageHtml } from "./ui/
 applyTextSize();
 import Engine from "./engine.js";
 import { ACTION_MODE } from "./systems/action-opportunities.js";
+import { previewSkillInvestment } from "./systems/skill-investment.js";
 import { ADVENTURE_STEP_MS, createAdventure, selectAdventureOpportunity, consumeAdventureAction, adventureStopReason } from "./systems/autonomous-adventure.js";
 import { SORTIE } from "./config/sortie-data.js";
 import { stepSortie, advanceSortie, chooseSortieSkill, retreatSortie, DURATION_TICKS } from "./systems/sortie-sim.js";
@@ -693,6 +694,38 @@ function decisionQueueHtml(worlds=run.worlds) {
  '<p>无需每天手动操作。可以继续模拟，展开世界档案调整策略，或前往「调度」提供跨界援助。</p></div>')+
  (inQuickStart()?'':crisisHtml())+'</section>';
 }
+function skillInvestmentHtml(world) {
+ if(!isActionRun()||world.id!=="lingzai")return "";
+ const labels={thunder:["驭雷符","雷击可跳跃命中第二名敌人"],rune:["聚灵阵纹","每次充能多抵挡一次伤害"]};
+ const owned=[...world.build.attack,...world.build.support];
+ return '<section data-skill-investments><b>战技强化</b><p class="hint">消耗灵石强化已觉醒战技，保留10灵石用于救援。</p>'+
+ Object.entries(labels).map(([id,label])=>{
+  const entry=owned.find(p=>p.id===id);
+  const preview=previewSkillInvestment(run,world.worldNumber,id);
+  const state=entry?.lv===2?"已强化":!entry?"待觉醒":preview.available?"可强化":preview.reason==="reserve"?"灵石不足":"先处理当前事务";
+  return '<div class="row-between" data-investment-node="'+id+'"><div><b>'+label[0]+' · '+(entry?'Lv'+entry.lv:"未觉醒")+'</b><p class="hint">'+label[1]+'</p></div>'+
+  '<button data-action="invest-skill" data-world-number="'+world.worldNumber+'" data-skill="'+id+'"'+
+  (!preview.available||commandBusy||saveError||!session.isOwner?' disabled':'')+'>'+
+  (preview.available?'强化 · '+preview.cost+'灵石':state)+'</button></div>';
+ }).join("")+'</section>';
+}
+async function commitSkillInvestment(target) {
+ if(!isActionRun()||commandBusy||saveError||!session.isOwner||run.pendingEncounter)return;
+ stopAdventure("manual");
+ const next=JSON.parse(JSON.stringify(run));
+ const result=Engine.applyCommand(next,{operationId:crypto.randomUUID(),type:"investSkill",
+  args:[Number(target.dataset.worldNumber),target.dataset.skill]});
+ if(!result.ok){render();report("当前无法强化战技");return;}
+ commandBusy=true;encounterCommitPending=true;
+ try{
+  await saveRepository.enqueueSave(next,profile);
+  run=next;
+ }catch(error){
+  saveError=true;console.error("存档失败",error);
+ }finally{
+  encounterCommitPending=false;commandBusy=false;render();
+ }
+}
 function partyHtml() {
  return '<div class="stack party-page"><div class="section-banner"><div><span class="eyebrow">远征队伍</span><h2>分身与防线</h2></div></div>'+
  '<section class="panel"><p class="muted">各世界分身独立成长，自动搜集物资与战斗。战技随行动觉醒，无需手动攻击。</p></section>'+
@@ -704,6 +737,7 @@ function partyHtml() {
  '<h3>'+esc(w.name)+' · Lv'+w.level+'</h3><p class="muted">'+esc(info.stage)+' · '+worldStatus(w)+'</p></div></div>'+
  '<p class="party-equipment"><b>已装备战技</b>　'+(powers.length?
  powers.map(p=>esc(Engine.POWERS[w.id]?.find(item=>item.id===p.id)?.name||p.id)+' Lv'+p.lv).join(' / '):'尚未觉醒')+'</p>'+
+ skillInvestmentHtml(w)+
  (w.build?.evolved?'<p class="pill good">已进化：'+esc(w.build.evolutionName)+'</p>':'')+
  (run.waves&&w.lastCombat?combatHtml(w.lastCombat):'<p class="hint">暂无防线记录，分身会自主应战。</p>')+
  '</section>';
@@ -1538,6 +1572,7 @@ function handleClick(target){
  if(action==="show-all-worlds"&&run){run.onboardingFocus=false;queueSave();render();return;}
  if(!run)return;
  if(action==="start-adventure"){startAdventure();return;}
+ if(action==="invest-skill"){void commitSkillInvestment(target);return;}
  if(isActionRun()&&["toggle","step","retreat","exit-retreat","tactic","encounter-player","encounter-mission","encounter-ai-handoff","encounter-retreat"].includes(action))return;
  if(action==="encounter-mission"){
   const selected=Engine.setEncounterMission(run,target.dataset.mission);
