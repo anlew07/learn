@@ -14,8 +14,7 @@ async function seedEarnedCheckpoint(page) {
       await import("/src/presentation/decision-attention.js");
     const { advanceAutoEncounter, getOwnedAutoEncounterSkills } =
       await import("/src/systems/auto-encounter.js");
-    const { replaySortieProgress } =
-      await import("/src/systems/sortie-trace.js");
+    const { replaySortieProgress } = await import("/src/systems/sortie-trace.js");
     const { saveRepository, assertRestorableSnapshot } =
       await import("/src/services/persistence.js");
     let run = Engine.freshActionRun("3d-natural-0", 1, true, "", 0);
@@ -117,6 +116,7 @@ async function tapVisible(page, locator) {
   });
   expect(point.hit).toBe(true);
   await page.touchscreen.tap(point.x, point.y);
+  return point;
 }
 
 async function revealPurchase(page, button) {
@@ -176,7 +176,8 @@ for (const width of [320, 390]) {
     );
     await expect(button).toBeEnabled();
     await revealPurchase(page, button);
-    await tapVisible(page, button);
+    const point = await tapVisible(page, button);
+    await page.touchscreen.tap(point.x, point.y);
     const level = async () =>
       (await getSavedState(page)).run.worlds
         .find((w) => w.worldNumber === world.worldNumber)
@@ -196,7 +197,10 @@ for (const width of [320, 390]) {
     expect((await getSavedState(page)).run.worlds[0].resource).toBe(
       after.worlds[0].resource,
     );
-    await tapVisible(page, page.locator('[data-action="scene-close"]').first());
+    const close = page.locator(
+      '.stage-sheet-head [data-action="scene-close"]',
+    );
+    await tapVisible(page, close);
     await tapVisible(page, page.locator('[data-action="start-adventure"]'));
     const encounter = async () => (await getSavedState(page)).run.pendingEncounter;
     await expect.poll(encounter).not.toBeNull();
