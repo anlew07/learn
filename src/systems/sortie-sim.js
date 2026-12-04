@@ -108,7 +108,7 @@ function damageEnemy(battle, enemy, damage) {
   enemy.hp = Math.max(0, enemy.hp - damage);
   if (enemy.hp === 0) {
     battle.defeated++;
-    if(battle.blessingEffects?.renewal&&battle.defeated%5===0)battle.hero.hp=Math.min(battle.maxHp,battle.hero.hp+1);
+    if(battle.blessingEffects?.renewal&&battle.defeated%5===0)battle.hero.hp=Math.min(battle.maxHp,battle.hero.hp+battle.blessingEffects.renewal);
     if (battle.defeated % SORTIE.rewards.defeatedPerShard === 0) {
       // The actual defeated position matters: players must approach the fragment.
       battle.drops.push({ id: enemy.id, x: enemy.x, y: enemy.y });
@@ -130,7 +130,7 @@ function collectFragments(battle) {
 
 function applyBlessingEffects(battle) {
   if(!battle.blessingEffects?.orbit||battle.tick%(3*SORTIE.ticksPerSecond)!==0)return;
-  const targets=battle.enemies.filter(e=>e.hp>0&&distance(e,battle.hero)<=90);
+  const targets=battle.enemies.filter(e=>e.hp>0&&distance(e,battle.hero)<=(battle.blessingEffects.orbitRadius??90));
   if(targets.length){
     battle.flashTargets=targets.map(({x,y})=>({x,y}));battle.flashUntil=battle.tick+15;
     for(const enemy of targets)damageEnemy(battle,enemy,1);
