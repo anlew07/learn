@@ -1,3 +1,4 @@
+import { ACTION_MODE } from "./action-opportunities.js";
 import { SORTIE } from "../config/sortie-data.js";
 import { getAutonomousEncounterDecision, chooseAutonomousEncounterSkill } from "./encounter-controller.js";
 import { stepSortie, chooseSortieSkill } from "./sortie-sim.js";
@@ -46,5 +47,6 @@ export function advanceAutoEncounter(battle, actions, elapsedMs, ownedSkills = [
 }
 
 export function isAutoEncounter(run) {
-  return run?.autoAdvance === true && run.pendingEncounter?.controller === "ai";
+  return (run?.autoAdvance === true || run?.actionMode === ACTION_MODE) &&
+    run.pendingEncounter?.controller === "ai";
 }
