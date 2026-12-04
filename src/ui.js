@@ -827,6 +827,7 @@ function encounterHtml() {
   '<div><small>击退</small><b data-encounter-defeated>'+battle.defeated+'</b></div>'+
   '<div><small>碎片</small><b data-encounter-shards>'+battle.collectedShards+'</b></div>'+
   '<div class="encounter-skill"><small>战技</small><b data-encounter-skill>'+esc(powerName)+'</b></div></section>'+
+  (battle.blessings?.length?'<p class="encounter-footnote" data-battle-blessings>祝福：'+esc(battle.blessings.map(id=>blessingById(id).name).join(" · "))+'</p>':"")+
   (missionView?'<section class="encounter-objective" data-state="'+missionView.state+'" data-encounter-objective aria-label="险地回收进度">'+
    '<span data-encounter-objective-label>'+esc(missionView.label)+'</span>'+
    '<div class="encounter-objective-track"><i data-encounter-objective-fill style="width:'+missionView.progress+'%"></i></div></section>':"")+
