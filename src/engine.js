@@ -8,6 +8,7 @@ import { WORLDS, POWERS, COMBOS, THRESHOLDS, LABELS } from "./config/game-data.j
 import { BALANCE, dailyDoomPressure } from "./config/balance.js";
 import { selectAutonomousAction } from "./systems/action-policy.js";
 import { ACTION_MODE, validateActionOpportunity, getPendingActionIntent } from "./systems/action-opportunities.js";
+import { investSurvey, surveyProgressBonus } from "./systems/survey-investment.js";
 import { computeWaveBonuses } from "./systems/wave-combat.js";
 import { TACTICAL_ASSIST, previewTacticalAssist, tacticalAssistImpact } from "./systems/tactical-assist.js";
 import { simulateSurvivorWaves, nextSurvivorFrenzy, applyFrenzyCaps } from "./systems/survivor-waves.js";
@@ -497,7 +498,7 @@ const MultiworldEngine = (function () {
       }
     }else if(action==="explore"){
       w.action=w.id==="lingzai"?"调查灵脉":w.id==="zombie"?"追踪感染源":"追查兽王";
-      addProgress(s,w,BALANCE.actions.explorationProgress);produce(s,w,"xp",0.5);optionalEvent(s,w);
+      addProgress(s,w,BALANCE.actions.explorationProgress+surveyProgressBonus(s,w));produce(s,w,"xp",0.5);optionalEvent(s,w);
     }else if(action==="rescue"){
       w.action=w.id==="lingzai"?"准备灵脉封印":w.id==="zombie"?"准备母巢净化":"准备兽王应对";
       addProgress(s,w,BALANCE.actions.preparationProgress);produce(s,w,"xp",0.2);
@@ -930,6 +931,7 @@ const MultiworldEngine = (function () {
       fusion:fuse,
       event:resolveEvent,
       build:chooseBuild,
+      investSurvey:investSurvey,
       echo:useEcho
     };
     if(!Object.prototype.hasOwnProperty.call(handlers,command.type)){
