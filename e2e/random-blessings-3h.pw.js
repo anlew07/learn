@@ -46,12 +46,9 @@ for (const width of [320, 390, 430]) {
     for (let i = 0; i < 3; i++) {
       const hit = await options.nth(i).evaluate((node) => {
         const box = node.getBoundingClientRect();
-        return node.contains(
-          document.elementFromPoint(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
-          ),
-        );
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        return node.contains(document.elementFromPoint(x, y));
       });
       expect(hit).toBe(true);
     }
