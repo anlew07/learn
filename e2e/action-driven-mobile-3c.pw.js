@@ -43,7 +43,8 @@ for (const viewport of [
     await page.clock.fastForward(60_000);
     expect((await readRun(page)).day).toBe(1);
     await tapStart(page);
-    await expect.poll(async () => (await readRun(page)).day).toBeGreaterThan(2);
+    const day = async () => (await readRun(page)).day;
+    await expect.poll(day).toBeGreaterThan(2);
     const saved = await readRun(page);
     expect(saved.lastAction.intent.actionId).toBe("gather");
     await page.goto("/");
@@ -53,9 +54,7 @@ for (const viewport of [
   });
 }
 
-test("autonomous patrol restores without renewing permission", async ({
-  page,
-}) => {
+test("patrol restores without renewing permission", async ({ page }) => {
   test.setTimeout(60_000);
   await startActionRun(page);
   await tapStart(page);
