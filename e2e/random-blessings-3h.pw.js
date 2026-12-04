@@ -43,6 +43,18 @@ for (const width of [320, 390, 430]) {
     await expect(offer).toBeVisible();
     await expect(options).toHaveCount(3);
     await expect(options.first()).toBeEnabled();
+    for (let i = 0; i < 3; i++) {
+      const hit = await options.nth(i).evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return node.contains(
+          document.elementFromPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          ),
+        );
+      });
+      expect(hit).toBe(true);
+    }
     expect((await readRun(page)).worlds[0].build.pending).toEqual(saved);
     const index = width === 320 ? 0 : width === 390 ? 1 : 2;
     const chosen = saved.options[index];
