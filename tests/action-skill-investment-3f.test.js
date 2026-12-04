@@ -35,6 +35,13 @@ function naturalBuild(seed, skill) {
       if(decision.kind==="build"){
         expect(world.build.pending.options).toContain(skill);
         expect(command(run,"build",[world.id,skill,false],"first-build").ok).toBe(true);
+        for(let j=0;j<24&&pendingDecisions(run).length;j++){
+          const next=pendingDecisions(run)[0], target=Engine.byId(run,next.worldId);
+          const args=next.kind==="build"?[target.id,target.build.pending.options[0],false]:
+            [target.id,Engine.previewMajorEvent(run,target).options.find(o=>o.available).id];
+          expect(command(run,next.kind,args,"post-build-"+j).ok).toBe(true);
+        }
+        expect(pendingDecisions(run)).toHaveLength(0);
         return run;
       }
       const pick=Engine.previewMajorEvent(run,world).options.find(o=>o.available);
