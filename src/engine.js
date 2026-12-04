@@ -654,8 +654,7 @@ const MultiworldEngine = (function () {
           alternatives:[]
         };
         const blessings=getWorldBlessings(s,w),effects=blessingEffects(blessings);
-        const stones=sortie.stones+(sortie.collectedShards>0?effects.shardStone:0);
-        const experience=sortie.experience+(sortie.outcome==="won"?effects.winXp:sortie.outcome==="lost"?effects.lossXp:0);
+        const stones=sortie.stones,experience=sortie.experience;
         if(stones)produce(s,w,"resource",stones);
         if(experience)produce(s,w,"xp",experience);
         if(sortie.progress)addProgress(s,w,sortie.progress);
@@ -812,6 +811,12 @@ const MultiworldEngine = (function () {
     if(!verified.ok)return {ok:false,error:verified.error};
     var reward=previewSortieRewards(verified.battle,{bankObjectiveOnRetreat:formalEncounter});
     if(!reward)return {ok:false,error:"战斗未完成"};
+    if(blessings!==undefined){
+      const effects=blessingEffects(blessings);
+      const bonusStones=reward.collectedShards>0?effects.shardStone:0;
+      const bonusXp=reward.outcome==="won"?effects.winXp:reward.outcome==="lost"?effects.lossXp:0;
+      reward={...reward,stones:reward.stones+bonusStones,experience:reward.experience+bonusXp,blessingBonusStones:bonusStones,blessingBonusXp:bonusXp};
+    }
     // All consequences are applied to a clone: a failed validation, including
     // an event that closes the world before the action, changes no caller data.
     var next=JSON.parse(JSON.stringify(s));
