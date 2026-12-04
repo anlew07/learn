@@ -20,6 +20,21 @@ export const BLESSINGS = Object.freeze([
 ].map(Object.freeze));
 export const blessingById = id => BLESSINGS.find(b=>b.id===id);
 
+// Combination effects are derived from owned IDs, never paid or stored twice.
+export const BLESSING_COMBOS = Object.freeze([
+  Object.freeze({id:"ice-sword",requires:Object.freeze(["orbit","frost"]),name:"霜剑领域",detail:"环身剑阵的作用范围扩大到 120",effect:"orbitRadius",value:120}),
+  Object.freeze({id:"life-seal",requires:Object.freeze(["ward","renewal"]),name:"长生金印",detail:"每击退 5 名敌人恢复 2 生命",effect:"renewal",value:2}),
+  Object.freeze({id:"treasure",requires:Object.freeze(["magnet","salvage"]),name:"聚宝灵阵",detail:"战斗拾到碎片时额外获得 2 灵石",effect:"shardStone",value:2}),
+]);
+export function activeBlessingCombos(ids) {
+  return BLESSING_COMBOS.filter(c=>c.requires.every(id=>(ids||[]).includes(id)));
+}
+export function nextBlessingCombos(owned,id) {
+  if((owned||[]).includes(id))return [];
+  const active=new Set(activeBlessingCombos(owned).map(c=>c.id));
+  return activeBlessingCombos([...(owned||[]),id]).filter(c=>!active.has(c.id));
+}
+
 export function isValidBlessings(ids) {
   return ids === undefined || (Array.isArray(ids) && ids.length <= BLESSING_LIMIT &&
     new Set(ids).size === ids.length && ids.every(id=>Boolean(blessingById(id))));
@@ -31,7 +46,7 @@ export function getWorldBlessings(run,world) {
 export function blessingEffects(ids) {
   if (!isValidBlessings(ids)) throw Error("Invalid blessings");
   const effects={weaponDamage:0,cooldown:1,range:0,hp:0,speed:1,pickup:0,
-    gather:0,explore:0,winXp:0,winRelief:0,shardStone:0,lossXp:0,orbit:0,frost:1,renewal:0};
+    gather:0,explore:0,winXp:0,winRelief:0,shardStone:0,lossXp:0,orbit:0,orbitRadius:90,frost:1,renewal:0};
   for(const id of ids||[]){
     const blessing=blessingById(id);
     for(const key of Object.keys(effects)){
@@ -40,6 +55,7 @@ export function blessingEffects(ids) {
       else effects[key]+=blessing[key];
     }
   }
+  for(const combo of activeBlessingCombos(ids))effects[combo.effect]=combo.value;
   return effects;
 }
 export function drawBlessings(owned, random) {
