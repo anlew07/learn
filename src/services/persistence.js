@@ -2,7 +2,7 @@ import { getMany, setMany } from "idb-keyval";
 import { LEGACY_DOCTRINES } from "../config/legacy-doctrines.js";
 import { isValidSortieSkillLevels } from "../config/sortie-data.js";
 import { ACTION_MODE, getPendingActionIntent } from "../systems/action-opportunities.js";
-import { BLESSING_MODE, isValidBlessings, getWorldBlessings } from "../config/blessings.js";
+import { BLESSING_MODE, isValidBlessings, getWorldBlessings, blessingById } from "../config/blessings.js";
 
 const LEGACY_IDS = new Set(LEGACY_DOCTRINES.map((item) => item.id));
 
@@ -191,6 +191,10 @@ export function assertRestorableSnapshot({ run, profile }, version) {
           typeof world.flags !== "object" ||
           Array.isArray(world.flags) ||
           !isValidBlessings(world.flags.blessings) ||
+          (world.flags.blessings!==undefined&&(run.blessingMode!==BLESSING_MODE||world.id!=="lingzai")) ||
+          (world.build?.pending?.kind==="blessing" && (run.blessingMode!==BLESSING_MODE||world.id!=="lingzai"||
+            !Array.isArray(world.build.pending.options)||world.build.pending.options.length!==3||
+            new Set(world.build.pending.options).size!==3||world.build.pending.options.some(id=>!blessingById(id)||world.flags.blessings?.includes(id)))) ||
           !world.build ||
           typeof world.build !== "object" ||
           !Array.isArray(world.build.attack) ||
