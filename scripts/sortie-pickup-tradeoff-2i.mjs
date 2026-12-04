@@ -48,7 +48,8 @@ export async function loadRadiusEngine(radius) {
   const simUrl =
     "data:text/javascript," +
     encodeURIComponent(
-      sim.replace('"../config/sortie-data.js"', JSON.stringify(configUrl)),
+      sim.replace('"../config/sortie-data.js"', JSON.stringify(configUrl))
+        .replace('"../config/blessings.js"', JSON.stringify(new URL("../src/config/blessings.js", import.meta.url).href)),
     );
   return import(simUrl);
 }
