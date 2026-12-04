@@ -26,7 +26,7 @@ export function isValidBlessings(ids) {
 }
 export function getWorldBlessings(run,world) {
   return run?.blessingMode === BLESSING_MODE && world?.id === "lingzai" ?
-    world.flags.blessings || [] : undefined;
+    world.flags?.blessings || [] : undefined;
 }
 export function blessingEffects(ids) {
   if (!isValidBlessings(ids)) throw Error("Invalid blessings");
