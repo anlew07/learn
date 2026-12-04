@@ -108,6 +108,7 @@ function damageEnemy(battle, enemy, damage) {
   enemy.hp = Math.max(0, enemy.hp - damage);
   if (enemy.hp === 0) {
     battle.defeated++;
+    if(battle.blessingEffects?.renewal&&battle.defeated%5===0)battle.hero.hp=Math.min(battle.maxHp,battle.hero.hp+1);
     if (battle.defeated % SORTIE.rewards.defeatedPerShard === 0) {
       // The actual defeated position matters: players must approach the fragment.
       battle.drops.push({ id: enemy.id, x: enemy.x, y: enemy.y });
@@ -127,6 +128,15 @@ function collectFragments(battle) {
   battle.drops = uncollected;
 }
 
+function applyBlessingEffects(battle) {
+  if(!battle.blessingEffects?.orbit||battle.tick%(3*SORTIE.ticksPerSecond)!==0)return;
+  const targets=battle.enemies.filter(e=>e.hp>0&&distance(e,battle.hero)<=90);
+  if(targets.length){
+    battle.flashTargets=targets.map(({x,y})=>({x,y}));battle.flashUntil=battle.tick+15;
+    for(const enemy of targets)damageEnemy(battle,enemy,1);
+    battle.enemies=battle.enemies.filter(e=>e.hp>0);
+  }
+}
 function applySkillEffects(battle) {
   if (battle.skillReleaseMode === "manual") return;
   if (battle.skillId === "thunder" && battle.tick >= battle.thunderNextTick) {
@@ -185,7 +195,8 @@ function advanceEnemies(battle) {
     const dx = battle.hero.x - enemy.x;
     const dy = battle.hero.y - enemy.y;
     const len = Math.max(0.001, Math.hypot(dx, dy));
-    const step = Math.min(len, SORTIE.enemies[enemy.kind].speed / SORTIE.ticksPerSecond);
+    const slow=len<=100?(battle.blessingEffects?.frost??1):1;
+    const step = Math.min(len, SORTIE.enemies[enemy.kind].speed * slow / SORTIE.ticksPerSecond);
     enemy.x += dx / len * step; enemy.y += dy / len * step;
   }
 }
@@ -304,6 +315,7 @@ export function stepSortie(battle, input = { x: 0, y: 0 }) {
   fire(battle);
   advanceShots(battle);
   applySkillEffects(battle);
+  applyBlessingEffects(battle);
   collectFragments(battle);
   const projectile = advanceHostileShots(battle);
   const touchingEnemies = battle.enemies.filter((enemy) =>
