@@ -178,6 +178,11 @@
     requestAnimationFrame(loop);
   }
 
+  ui.weapon.addEventListener('change', () => {
+    if (state.phase === 'ready') state = createDungeonRun(state.seed, ui.weapon.value);
+    render();
+  });
+
   ui.start.addEventListener('click', () => {
     if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1, ui.weapon.value);
     else if (state.phase === 'ready') state = createDungeonRun(state.seed, ui.weapon.value);
