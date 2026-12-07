@@ -7,6 +7,7 @@ import { applyTextSize, readTextSize, setTextSize, supportPageHtml } from "./ui/
 applyTextSize();
 import Engine from "./engine.js";
 import { ACTION_MODE } from "./systems/action-opportunities.js";
+import { BLESSING_MODE, blessingById, getWorldBlessings, activeBlessingCombos, nextBlessingCombos } from "./config/blessings.js";
 import { ADVENTURE_STEP_MS, createAdventure, selectAdventureOpportunity, consumeAdventureAction, adventureStopReason } from "./systems/autonomous-adventure.js";
 import { SORTIE } from "./config/sortie-data.js";
 import { stepSortie, advanceSortie, chooseSortieSkill, retreatSortie, DURATION_TICKS } from "./systems/sortie-sim.js";
@@ -38,7 +39,8 @@ const app = document.querySelector("#app");
 const TEMPOS = DAY_DURATION_MS;
 const labelStrategies = {growth:"成长优先",clear:"排险优先",rescue:"拯救优先"};
 const isDebug = new URLSearchParams(location.search).has("debug");
-const actionPreview = new URLSearchParams(location.search).get("action") === "1";
+const blessingPreview = new URLSearchParams(location.search).get("blessings") === "1";
+const actionPreview = blessingPreview || new URLSearchParams(location.search).get("action") === "1";
 const isActionRun = () => run?.actionMode === ACTION_MODE;
 let run = null, profile = {runCount:0,worldsSaved:0,shards:0,legacyUnlocks:[],activeLegacyId:""}, tab = isDebug ? "world" : "scene", tickStarted = performance.now();
 let sceneWorldId = "lingzai", scenePanel = "", infoPage = "";
@@ -282,6 +284,11 @@ function eventHtml(w){
 
 function buildHtml(w){
  const b=w.build.pending;
+ if(b.kind==="blessing")return '<section class="panel build-panel" data-blessing-offer><h3>✧ 随机祝福</h3><p class="hint">三选一，本世界持续生效。</p><div class="build-choice">'+b.options.map(id=>{
+  const blessing=blessingById(id);
+  const combos=nextBlessingCombos(getWorldBlessings(run,w),id);
+  return '<button data-action="build" data-world="'+w.id+'" data-power="'+id+'"><b>'+esc(blessing.name)+'</b><small class="build-counter-hint">'+esc(blessing.detail)+'</small>'+combos.map(c=>'<small class="success-text">联动：'+esc(c.name)+' · '+esc(c.detail)+'</small>').join("")+'</button>';
+ }).join("")+'</div></section>';
  const combo=Engine.COMBOS[w.id];
  const owned=w.build.attack.concat(w.build.support).map(item=>item.id);
  const powerName=id=>Engine.POWERS[w.id].find(p=>p.id===id)?.name||id;
@@ -704,6 +711,7 @@ function partyHtml() {
  '<h3>'+esc(w.name)+' · Lv'+w.level+'</h3><p class="muted">'+esc(info.stage)+' · '+worldStatus(w)+'</p></div></div>'+
  '<p class="party-equipment"><b>已装备战技</b>　'+(powers.length?
  powers.map(p=>esc(Engine.POWERS[w.id]?.find(item=>item.id===p.id)?.name||p.id)+' Lv'+p.lv).join(' / '):'尚未觉醒')+'</p>'+
+ (getWorldBlessings(run,w)!==undefined?'<section data-owned-blessings><b>已获祝福</b>'+getWorldBlessings(run,w).map(id=>'<p><b>'+esc(blessingById(id).name)+'</b> · '+esc(blessingById(id).detail)+'</p>').join("")+activeBlessingCombos(getWorldBlessings(run,w)).map(c=>'<p class="success-text"><b>联动：'+esc(c.name)+'</b> · '+esc(c.detail)+'</p>').join("")+'</section>':'')+
  (w.build?.evolved?'<p class="pill good">已进化：'+esc(w.build.evolutionName)+'</p>':'')+
  (run.waves&&w.lastCombat?combatHtml(w.lastCombat):'<p class="hint">暂无防线记录，分身会自主应战。</p>')+
  '</section>';
@@ -766,7 +774,7 @@ function restoreEncounterBattle() {
  if(!pending){encounterBattle=null;return {ok:true};}
  const restored=replaySortieProgress(
   pending.seed,pending.danger,pending.actions,pending.forgeLevel,pending.missionId,
-  "auto",pending.combatLevel??1,pending.skillLevels
+  "auto",pending.combatLevel??1,pending.skillLevels,pending.blessings
  );
  if(!restored.ok)return restored;
  encounterBattle=restored.battle;
@@ -820,6 +828,7 @@ function encounterHtml() {
   '<div><small>击退</small><b data-encounter-defeated>'+battle.defeated+'</b></div>'+
   '<div><small>碎片</small><b data-encounter-shards>'+battle.collectedShards+'</b></div>'+
   '<div class="encounter-skill"><small>战技</small><b data-encounter-skill>'+esc(powerName)+'</b></div></section>'+
+  (battle.blessings?.length?'<p class="encounter-footnote" data-battle-blessings>祝福：'+esc(battle.blessings.map(id=>blessingById(id).name).join(" · "))+'</p>':"")+
   (missionView?'<section class="encounter-objective" data-state="'+missionView.state+'" data-encounter-objective aria-label="险地回收进度">'+
    '<span data-encounter-objective-label>'+esc(missionView.label)+'</span>'+
    '<div class="encounter-objective-track"><i data-encounter-objective-fill style="width:'+missionView.progress+'%"></i></div></section>':"")+
@@ -1456,7 +1465,8 @@ function confirmNew(mode="full"){
  const waves=document.querySelector("#waves-enabled")?.checked??run?.waves??true;
  dailyActionReceipt=null;
  const actionMode=actionPreview||isActionRun();
- run=(actionMode?Engine.freshActionRun:Engine.fresh)(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
+ const blessingMode=blessingPreview||run?.blessingMode===BLESSING_MODE;
+ run=(blessingMode?Engine.freshBlessingRun:actionMode?Engine.freshActionRun:Engine.fresh)(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
  if(!actionMode)run.autoAdvance=!isDebug;
  run.onboardingFocus=!actionMode&&mode==="focus"&&profile.runCount===0;
  tab=actionMode||!isDebug?"scene":"world";sceneWorldId="lingzai";scenePanel="";

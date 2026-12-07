@@ -17,12 +17,12 @@ const OLD_FORGE = "forge: Object.freeze({ cost: 6, maxLevel: 1, damageBonus: 1 }
 // prettier-ignore
 const NEW_FORGE = "forge: Object.freeze({ cost: 6, maxLevel: 1, damageBonus: 1, attackCooldownSeconds: 0.63 })";
 // prettier-ignore
-const OLD_FIRE = "battle.nextShotTick = battle.tick + Math.round(SORTIE.weapon.cooldownSeconds * SORTIE.ticksPerSecond);";
+const OLD_FIRE = "battle.nextShotTick = battle.tick + Math.round(SORTIE.weapon.cooldownSeconds * (battle.blessingEffects?.cooldown ?? 1) * SORTIE.ticksPerSecond);";
 // prettier-ignore
 const NEW_FIRE =
   "const cooldownSeconds = battle.forgeLevel > 0 ? " +
   "SORTIE.forge.attackCooldownSeconds : SORTIE.weapon.cooldownSeconds;\n" +
-  "  battle.nextShotTick = battle.tick + Math.round(cooldownSeconds * SORTIE.ticksPerSecond);";
+  "  battle.nextShotTick = battle.tick + Math.round(cooldownSeconds * (battle.blessingEffects?.cooldown ?? 1) * SORTIE.ticksPerSecond);";
 
 // prettier-ignore
 function replaceExactlyOnce(source, oldText, newText) {
