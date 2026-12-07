@@ -193,10 +193,15 @@ function tick(state, dt) {
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);
 
   const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-  const weapon = getWeaponType(player.weapon);\n  if (distance > weapon.reach) {
+  const weapon = getWeaponType(player.weapon);
+  if (distance > weapon.reach) {
     moveToward(player, enemy, PLAYER.speed, dt);
   } else if (player.cooldown === 0) {
-    enemy.hp = Math.max(0, enemy.hp - weapon.damage);\n    player.cooldown = weapon.interval;\n    player.attacks += 1;\n    player.damage += weapon.damage;\n    state.log = `${weapon.name}命中${type.name}，造成 ${weapon.damage} 点伤害。`;
+    enemy.hp = Math.max(0, enemy.hp - weapon.damage);
+    player.cooldown = weapon.interval;
+    player.attacks += 1;
+    player.damage += weapon.damage;
+    state.log = `${weapon.name}命中${type.name}，造成 ${weapon.damage} 点伤害。`;
   }
 
   if (enemy.hp > 0) {
