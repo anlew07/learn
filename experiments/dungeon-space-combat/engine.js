@@ -147,7 +147,7 @@ function dodgeTelegraph(player, enemy, type, dt) {
 function resolveEnemyAttack(state, type) {
   const { player, enemy } = state;
   enemy.attacks += 1;
-  const distance = Math.hypot(player.x - enemy.targetX, player.y - enemy.targetY);
+  const impactX = type.attackMode === 'melee' ? enemy.x : enemy.targetX;\n  const impactY = type.attackMode === 'melee' ? enemy.y : enemy.targetY;\n  const distance = Math.hypot(player.x - impactX, player.y - impactY);
   if (distance <= type.reach) {
     player.hp = Math.max(0, player.hp - type.attack);
     enemy.hits += 1;
