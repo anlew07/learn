@@ -4,7 +4,7 @@ import { replaySortieTrace, sortieIdentity, sortieSeed, sortieTraceFingerprint }
 import { previewSortieRewards } from "./systems/sortie-rewards.js";
 import { SORTIE, isValidSortieSkillLevels } from "./config/sortie-data.js";
 import { getAutoEncounterSkillLevels } from "./systems/auto-encounter.js";
-import { BLESSING_MODE, BLESSING_LIMIT, blessingById, blessingEffects, drawBlessings, getWorldBlessings, isValidBlessings } from "./config/blessings.js";
+import { BLESSING_MODE, BLESSING_MODE_V2, BLESSING_LIMIT, blessingById, blessingEffects, drawBlessings, getWorldBlessings, isValidBlessings } from "./config/blessings.js";
 import { WORLDS, POWERS, COMBOS, THRESHOLDS, LABELS } from "./config/game-data.js";
 import { BALANCE, dailyDoomPressure } from "./config/balance.js";
 import { selectAutonomousAction } from "./systems/action-policy.js";
@@ -103,6 +103,9 @@ const MultiworldEngine = (function () {
   }
   function freshBlessingRun(...args){
     var s=freshActionRun(...args);s.blessingMode=BLESSING_MODE;return s;
+  }
+  function freshBlessingRunV2(...args){
+    var s=freshActionRun(...args);s.blessingMode=BLESSING_MODE_V2;return s;
   }
   function byId(s,id){
     var matches=s.worlds.filter(function(w){return w.id===id;});
@@ -260,7 +263,7 @@ const MultiworldEngine = (function () {
     var blessings=getWorldBlessings(s,w);
     if(blessings!==undefined){
       if(!s.waves||w.status!=="running"||blessings.length>=BLESSING_LIMIT||w.build.triggers[reason]||w.build.pending)return;
-      var options=drawBlessings(blessings,()=>random(w,"buildRng"));
+      var options=drawBlessings(blessings,()=>random(w,"buildRng"),s.blessingMode);
       if(!options.length)return;
       w.build.triggers[reason]=true;
       w.build.pending={id:w.id+"/blessing/"+(++s.sequence),kind:"blessing",reason:reason,options:options,due:s.day+2};
@@ -286,7 +289,7 @@ const MultiworldEngine = (function () {
     if(w.build.pending.options.indexOf(powerId)<0)return {ok:false,error:"不在本次候选列表"};
     if(w.build.pending.kind==="blessing"){
       var blessings=getWorldBlessings(s,w);
-      if(!blessings||!isValidBlessings(blessings)||blessings.length>=BLESSING_LIMIT||blessings.includes(powerId)||!blessingById(powerId))return {ok:false,error:"祝福不可选择"};
+      if(!blessings||!isValidBlessings(blessings,s.blessingMode)||blessings.length>=BLESSING_LIMIT||blessings.includes(powerId)||!blessingById(powerId))return {ok:false,error:"祝福不可选择"};
       w.flags.blessings=[...blessings,powerId];w.build.count++;w.build.pending=null;
       recordBuildChoice(w,automatic,false);
       log(s,w.id,"获得祝福："+blessingById(powerId).name+"。","major");
@@ -1141,7 +1144,7 @@ const MultiworldEngine = (function () {
     if(!world||world.status!=="running"||world.d!==pending.danger||world.retreat||
       pending.forgeLevel!==currentForgeLevel||pending.missionId!==currentMissionId||
       (pending.combatLevel!==undefined&&combatLevel!==encounterCombatLevel(s,world))||
-      !isValidBlessings(pending.blessings)||JSON.stringify(pending.blessings)!==JSON.stringify(getWorldBlessings(s,world))||
+      !isValidBlessings(pending.blessings,s.blessingMode)||JSON.stringify(pending.blessings)!==JSON.stringify(getWorldBlessings(s,world))||
       !isValidSortieSkillLevels(pending.skillLevels)||
       (pending.skillLevels!==undefined&&SORTIE.skills.options.some(id=>pending.skillLevels[id]!==getAutoEncounterSkillLevels(world.build)[id])))
       return {ok:false,error:"遭遇期间世界或战斗准备状态发生变化，拒绝结算"};
@@ -1172,7 +1175,7 @@ const MultiworldEngine = (function () {
   }
 
   return {VERSION:VERSION,WORLDS:WORLDS,POWERS:POWERS,COMBOS:COMBOS,LABELS:LABELS,THRESHOLDS:THRESHOLDS,
-    fresh:fresh,freshActionRun:freshActionRun,freshBlessingRun:freshBlessingRun,executeOpportunity:executeOpportunity,restore:restore,step:step,previewNextAction:previewNextAction,beginEncounter:(s,id)=>beginEncounter(s,id),
+    fresh:fresh,freshActionRun:freshActionRun,freshBlessingRun:freshBlessingRun,freshBlessingRunV2:freshBlessingRunV2,executeOpportunity:executeOpportunity,restore:restore,step:step,previewNextAction:previewNextAction,beginEncounter:(s,id)=>beginEncounter(s,id),
     setEncounterMission:setEncounterMission,setEncounterMode:setEncounterMode,handoffEncounterToAI:handoffEncounterToAI,
     settleEncounter:settleEncounter,settleSortie:settleSortie,byId:byId,info:info,advise:advise,availableAP:availableAP,chooseBuild:outsideEncounter(chooseBuild),
     setStrategy:outsideEncounter(setStrategy),retreat:outsideEncounter(retreat),exitRetreat:outsideEncounter(exitRetreat),aid:outsideEncounter(aid),fuse:outsideEncounter(fuse),
