@@ -34,16 +34,16 @@
 </head>
 <body>
 <main>
-  <header><div><div class="tag">AUTONOMOUS COMBAT · SLICE 01</div><h1>石径遭遇</h1></div><div class="tag">独立实验 / 无存档</div></header>
-  <p class="intro">你塑造冒险者，而不是亲自操纵他。观察角色如何接敌、攻击与承受风险。</p>
+  <header><div><div class="tag">AUTONOMOUS COMBAT · SLICE 02</div><h1>石径遭遇</h1></div><div class="tag">独立实验 / 无存档</div></header>
+  <p class="intro">角色自主接近敌人；发现地面预警后，会尝试侧身躲避喷吐。</p>
   <section class="hud" aria-label="战斗状态">
     <div class="panel"><small>冒险者 · 短剑</small><strong id="player-hp">生命 30 / 30</strong><div class="bar"><i id="player-bar" style="width:100%"></i></div></div>
-    <div class="panel"><small>追猎兽 · 普通敌人</small><strong id="enemy-hp">生命 20 / 20</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
+    <div class="panel"><small>腐雾虫 · 远程敌人</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
   </section>
-  <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角房间，显示冒险者和追猎兽的位置"></canvas></section>
+  <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角房间，显示冒险者和腐雾虫的位置"></canvas></section>
   <div class="message" id="message" role="status" aria-live="polite">点击「开始遭遇」。开始前不会推进，暂停后战斗完全停止。</div>
   <div class="actions"><button class="primary" id="start">开始遭遇</button><button id="pause" disabled>暂停</button></div>
-  <div class="foot">当前只验证最基础的一场空间战斗：自动接近、近身攻击、敌人追击与生命反馈。没有摇杆、后台推进、永久成长或正式存档。</div>
+  <div class="foot">本轮新增远程敌人预警与自动侧闪。角色并非无敌：走位受空间限制，躲避失败仍会受伤。</div>
 </main>
 <script type="module">
   import { createCombat, startCombat, pauseCombat, resumeCombat, advanceCombat } from './engine.js';
@@ -94,18 +94,28 @@
     text('石灯', 56, 75, '#c9bb8d', 9);
 
     const enemy = state.enemy;
+    if (enemy.hp > 0 && enemy.windup > 0) {
+      ctx.fillStyle = 'rgba(194, 202, 104, 0.22)';
+      ctx.strokeStyle = '#d3df83';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(enemy.targetX, enemy.targetY, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      text('危险区域', enemy.targetX, enemy.targetY - 28, '#e1e99b', 9);
+    }
     if (enemy.hp > 0) {
-      ctx.fillStyle = '#9b5d4e';
+      ctx.fillStyle = '#78945d';
       ctx.beginPath();
       ctx.arc(enemy.x, enemy.y, 12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#d68c76';
+      ctx.fillStyle = '#c1d18a';
       ctx.fillRect(enemy.x - 7, enemy.y - 3, 14, 4);
       ctx.fillStyle = '#251a17';
       ctx.fillRect(enemy.x - 7, enemy.y - 15, 14, 3);
-      ctx.fillStyle = '#d98c79';
-      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / 20, 3);
-      text('追猎兽', enemy.x, enemy.y - 23, '#f0c2a8', 9);
+      ctx.fillStyle = '#b8cc78';
+      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / 24, 3);
+      text('腐雾虫', enemy.x, enemy.y - 23, '#d8e6a7', 9);
     }
 
     const player = state.player;
@@ -125,9 +135,9 @@
 
   function render() {
     ui.playerHp.textContent = `生命 ${state.player.hp} / 30`;
-    ui.enemyHp.textContent = `生命 ${state.enemy.hp} / 20`;
+    ui.enemyHp.textContent = `生命 ${state.enemy.hp} / 24`;
     ui.playerBar.style.width = `${state.player.hp / 30 * 100}%`;
-    ui.enemyBar.style.width = `${state.enemy.hp / 20 * 100}%`;
+    ui.enemyBar.style.width = `${state.enemy.hp / 24 * 100}%`;
     ui.message.textContent = state.log;
     ui.start.disabled = !['ready', 'won', 'lost'].includes(state.phase);
     ui.start.textContent = state.phase === 'ready' ? '开始遭遇' : '重新开始';
