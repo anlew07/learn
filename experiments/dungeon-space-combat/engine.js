@@ -5,6 +5,17 @@ export const BLESSING_TYPES = Object.freeze({
   long_stride: Object.freeze({ id: 'long_stride', name: '远征祝福', description: '攻击距离 +14', damage: 0, reach: 14, intervalMultiplier: 1 }),
   quick_hands: Object.freeze({ id: 'quick_hands', name: '迅捷祝福', description: '攻击间隔缩短 12%', damage: 0, reach: 0, intervalMultiplier: 0.88 }),
 });
+export const BLESSING_COMBOS = Object.freeze({
+  keen_edge_quick_hands: Object.freeze({
+    id: 'keen_edge_quick_hands',
+    blessings: Object.freeze(['keen_edge', 'quick_hands']),
+    name: '锋速连斩',
+    description: '每第 3 次命中额外造成 2 点伤害',
+    bonusEvery: 3,
+    bonusDamage: 2,
+  }),
+});
+
 export const WEAPON_TYPES = Object.freeze({
   shortblade: Object.freeze({
     id: 'shortblade', name: '旅人短剑', role: '均衡近战',
@@ -203,7 +214,13 @@ function tick(state, dt) {
     sum.intervalMultiplier *= blessing.intervalMultiplier;
     return sum;
   }, { damage: 0, reach: 0, intervalMultiplier: 1 });
-  const attackDamage = weapon.damage + bonuses.damage;
+  const combo = Object.values(BLESSING_COMBOS).find(candidate =>
+    candidate.blessings.every(id => player.blessings.includes(id)),
+  );
+  const comboBonus = combo && (player.attacks + 1) % combo.bonusEvery === 0
+    ? combo.bonusDamage
+    : 0;
+  const attackDamage = weapon.damage + bonuses.damage + comboBonus;
   const attackReach = weapon.reach + bonuses.reach;
   const attackInterval = weapon.interval * bonuses.intervalMultiplier;
   state.elapsed += dt;
@@ -216,7 +233,9 @@ function tick(state, dt) {
     player.cooldown = attackInterval;
     player.attacks += 1;
     player.damage += attackDamage;
-    state.log = `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
+    state.log = comboBonus > 0
+      ? `${combo.name}触发！${weapon.name}造成 ${attackDamage} 点伤害。`
+      : `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
   } else if (weapon.preferredRange > 0 && distance < weapon.preferredRange) {
     // Long-reach loadouts try to recover their spacing instead of face-tanking.
     // Retreat speed is intentionally below approach speed; telegraphed dodges remain separate.
