@@ -71,7 +71,7 @@ export function drawSortie(canvas, battle) {
     ctx.fillRect(Math.floor(enemy.x - 10), Math.floor(enemy.y - 23), 20 * healthRatio, 2);
   }
   for (const shot of battle.shots) {
-    ctx.fillStyle = "#9deed3";
+    ctx.fillStyle = shot.hitIds ? "#e8c477" : "#9deed3";
     ctx.fillRect(Math.round(shot.x) - 3, Math.round(shot.y) - 3, 6, 6);
     ctx.fillStyle = "#fff4cc";
     ctx.fillRect(Math.round(shot.x) - 1, Math.round(shot.y) - 1, 2, 2);
@@ -97,6 +97,15 @@ export function drawSortie(canvas, battle) {
       ctx.lineTo(Math.round(target.x), Math.round(target.y));
       ctx.stroke();
     }
+  }
+  const pulse = battle.blessingPulse;
+  if (pulse && pulse.until > battle.tick) {
+    const colors = { nova: "#f4b46e", repulse: "#a4d9e8", reversal: "#efcc87", barrier: "#d1c4ff" };
+    ctx.strokeStyle = colors[pulse.kind] || "#e7f6b4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(pulse.x, pulse.y, pulse.radius, 0, Math.PI * 2);
+    ctx.stroke();
   }
   for (const shot of battle.hostileShots) {
     ctx.fillStyle = "#927aba";

@@ -1,6 +1,8 @@
 import { getMany, setMany } from "idb-keyval";
 import { LEGACY_DOCTRINES } from "../config/legacy-doctrines.js";
 import { isValidSortieSkillLevels } from "../config/sortie-data.js";
+import { ACTION_MODE, getPendingActionIntent } from "../systems/action-opportunities.js";
+import { isBlessingMode, isValidBlessings, getWorldBlessings, blessingPool } from "../config/blessings.js";
 
 const LEGACY_IDS = new Set(LEGACY_DOCTRINES.map((item) => item.id));
 
@@ -100,6 +102,7 @@ function isValidPendingEncounter(pending, day) {
     (pending.combatLevel !== undefined &&
       (!Number.isInteger(pending.combatLevel) || pending.combatLevel < 1 || pending.combatLevel > 4)) ||
     !isValidSortieSkillLevels(pending.skillLevels) ||
+    !isValidBlessings(pending.blessings) ||
     !["safe", "salvage"].includes(pending.missionId) ||
     typeof pending.reason !== "string" ||
     !["choice", "player", "ai"].includes(pending.controller) ||
@@ -152,6 +155,11 @@ export function assertRestorableSnapshot({ run, profile }, version) {
       typeof run.active !== "boolean" ||
       typeof run.paused !== "boolean" ||
       (run.autoAdvance !== undefined && typeof run.autoAdvance !== "boolean") ||
+      (run.actionMode !== undefined && run.actionMode !== ACTION_MODE) ||
+      (run.blessingMode !== undefined && (!isBlessingMode(run.blessingMode) || run.actionMode !== ACTION_MODE)) ||
+      (run.pendingEncounter && JSON.stringify(run.pendingEncounter.blessings)!==JSON.stringify(getWorldBlessings(run,run.worlds.find(w=>w?.id==="lingzai"&&w.status==="running")))) ||
+      (run.actionMode === ACTION_MODE && run.pendingEncounter && !getPendingActionIntent(run)) ||
+      (run.actionMode === undefined && run.pendingEncounter?.actionIntent !== undefined) ||
       (run.encounterPreference !== undefined &&
         !["ask", "player", "ai"].includes(run.encounterPreference)) ||
       (run.pendingEncounter !== undefined &&
@@ -182,6 +190,11 @@ export function assertRestorableSnapshot({ run, profile }, version) {
           !world.flags ||
           typeof world.flags !== "object" ||
           Array.isArray(world.flags) ||
+          !isValidBlessings(world.flags.blessings,run.blessingMode) ||
+          (world.flags.blessings!==undefined&&(!isBlessingMode(run.blessingMode)||world.id!=="lingzai")) ||
+          (world.build?.pending?.kind==="blessing" && (!isBlessingMode(run.blessingMode)||world.id!=="lingzai"||
+            !Array.isArray(world.build.pending.options)||world.build.pending.options.length!==3||
+            new Set(world.build.pending.options).size!==3||world.build.pending.options.some(id=>!blessingPool(run.blessingMode).some(b=>b.id===id)||world.flags.blessings?.includes(id)))) ||
           !world.build ||
           typeof world.build !== "object" ||
           !Array.isArray(world.build.attack) ||

@@ -53,34 +53,34 @@ export async function openCampChoiceSandbox() {
     );
     replace(
       "src/systems/sortie-sim.js",
-      "maxHp: SORTIE.player.hp + combatLevel - 1,",
-      "maxHp: SORTIE.player.hp + combatLevel - 1 + prepHp,",
+      "maxHp: SORTIE.player.hp + combatLevel - 1 + effects.hp,",
+      "maxHp: SORTIE.player.hp + combatLevel - 1 + effects.hp + prepHp,",
     );
     replace(
       "src/systems/sortie-sim.js",
-      "hp: SORTIE.player.hp + combatLevel - 1, invulnerable: 0",
-      "hp: SORTIE.player.hp + combatLevel - 1 + prepHp, invulnerable: 0",
+      "hp: SORTIE.player.hp + combatLevel - 1 + effects.hp, invulnerable: 0",
+      "hp: SORTIE.player.hp + combatLevel - 1 + effects.hp + prepHp, invulnerable: 0",
     );
     replace(
       "src/systems/sortie-trace.js",
-      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1, skillLevels) {',
-      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1, skillLevels, prepHp = 0) {',
+      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1, skillLevels, blessings) {',
+      'export function replaySortieTrace(seed, danger, actions, forgeLevel = 0, missionId = "safe", skillReleaseMode = "auto", combatLevel = 1, skillLevels, blessings, prepHp = 0) {',
     );
     replace(
       "src/systems/sortie-trace.js",
-      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel, skillLevels });",
-      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel, skillLevels }, prepHp);",
+      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel, skillLevels, blessings });",
+      "const battle = createSortie(seed, danger, forgeLevel, missionId, { skillReleaseMode, combatLevel, skillLevels, blessings }, prepHp);",
     );
     replace(
       "src/engine.js",
-      "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel,skillLevels);",
+      "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel,skillLevels,blessings);",
       [
         "var prep=s.sortieCamp?.prepared;",
         "if(prep&&(!Number.isInteger(prep.charges)||prep.charges<0||prep.charges>1||",
         "  prep.cost!==3||prep.hpBonus!==2||typeof prep.operationId!==\"string\"))",
         "  return {ok:false,error:\"战前准备试验状态非法\"};",
         "var prepHp=prep?.charges===1?2:0;",
-        "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel,skillLevels,prepHp);",
+        "var verified=replaySortieTrace(sortieSeed(s),ling.d,request.actions,forgeLevel,missionId,\"auto\",combatLevel,skillLevels,blessings,prepHp);",
       ].join("\n"),
     );
     replace(
