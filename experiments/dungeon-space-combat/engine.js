@@ -1,5 +1,10 @@
 export const ROOM = Object.freeze({ width: 320, height: 360, padding: 24 });
 export const PLAYER = Object.freeze({ maxHp: 30, speed: 76 });
+export const BLESSING_TYPES = Object.freeze({
+  keen_edge: Object.freeze({ id: 'keen_edge', name: '锋刃祝福', description: '每次命中伤害 +1', damage: 1, reach: 0, intervalMultiplier: 1 }),
+  long_stride: Object.freeze({ id: 'long_stride', name: '远征祝福', description: '攻击距离 +14', damage: 0, reach: 14, intervalMultiplier: 1 }),
+  quick_hands: Object.freeze({ id: 'quick_hands', name: '迅捷祝福', description: '攻击间隔缩短 12%', damage: 0, reach: 0, intervalMultiplier: 0.88 }),
+});
 export const WEAPON_TYPES = Object.freeze({
   shortblade: Object.freeze({
     id: 'shortblade', name: '旅人短剑', role: '均衡近战',
@@ -78,15 +83,16 @@ function getEnemyType(kind) {
   return type;
 }
 
-export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shortblade') {
+export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shortblade', blessings = []) {
   const type = getEnemyType(enemyKind);
   const weapon = getWeaponType(weaponKind);
+  for (const id of blessings) if (!BLESSING_TYPES[id]) throw new Error(`Unknown blessing: ${id}`);
   return {
     seed,
     phase: 'ready',
     elapsed: 0,
     player: {
-      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0, weapon: weapon.id,
+      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0, weapon: weapon.id, blessings: [...blessings],
       attacks: 0, damage: 0, dodges: 0,
     },
     enemy: {
@@ -188,20 +194,30 @@ function resolveEnemyAttack(state, type) {
 function tick(state, dt) {
   const { player, enemy } = state;
   const type = getEnemyType(enemy.kind);
+  const weapon = getWeaponType(player.weapon);
+  const bonuses = player.blessings.reduce((sum, id) => {
+    const blessing = BLESSING_TYPES[id];
+    sum.damage += blessing.damage;
+    sum.reach += blessing.reach;
+    sum.intervalMultiplier *= blessing.intervalMultiplier;
+    return sum;
+  }, { damage: 0, reach: 0, intervalMultiplier: 1 });
+  const attackDamage = weapon.damage + bonuses.damage;
+  const attackReach = weapon.reach + bonuses.reach;
+  const attackInterval = weapon.interval * bonuses.intervalMultiplier;
   state.elapsed += dt;
   player.cooldown = Math.max(0, player.cooldown - dt);
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);
 
   const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-  const weapon = getWeaponType(player.weapon);
-  if (distance > weapon.reach) {
+  if (distance > attackReach) {
     moveToward(player, enemy, PLAYER.speed, dt);
   } else if (player.cooldown === 0) {
-    enemy.hp = Math.max(0, enemy.hp - weapon.damage);
-    player.cooldown = weapon.interval;
+    enemy.hp = Math.max(0, enemy.hp - attackDamage);
+    player.cooldown = attackInterval;
     player.attacks += 1;
-    player.damage += weapon.damage;
-    state.log = `${weapon.name}命中${type.name}，造成 ${weapon.damage} 点伤害。`;
+    player.damage += attackDamage;
+    state.log = `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
   }
 
   if (enemy.hp > 0) {
