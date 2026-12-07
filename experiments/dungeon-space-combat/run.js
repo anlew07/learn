@@ -4,24 +4,47 @@ import {
   pauseCombat,
   resumeCombat,
   startCombat,
+  ENEMY_TYPES,
 } from './engine.js';
 
 export const DUNGEON_ROOMS = Object.freeze([
-  Object.freeze({ id: 'stone-path', name: '石径', enemyHp: 24, enemyLabel: '腐雾虫' }),
-  Object.freeze({ id: 'moss-hall', name: '苔痕回廊', enemyHp: 24, enemyLabel: '腐雾虫' }),
+  Object.freeze({
+    id: 'stone-path',
+    name: '石径',
+    enemyKind: 'spitter',
+    enemyLabel: ENEMY_TYPES.spitter.name,
+    description: '腐雾虫会拉开距离，锁定地面后喷吐',
+    x: 160,
+    y: 92,
+  }),
+  Object.freeze({
+    id: 'moss-hall',
+    name: '苔痕回廊',
+    enemyKind: 'chaser',
+    enemyLabel: ENEMY_TYPES.chaser.name,
+    description: '裂牙兽会持续追近，并在近身后发动扑咬',
+    x: 248,
+    y: 104,
+  }),
+  Object.freeze({
+    id: 'broken-sanctum',
+    name: '断誓祭厅',
+    enemyKind: 'brute',
+    enemyLabel: ENEMY_TYPES.brute.name,
+    description: '石甲督军会蓄力发动大范围重击',
+    x: 160,
+    y: 92,
+  }),
 ]);
 
 const ROOM_TRANSITION_SECONDS = 0.85;
 
 function createRoomCombat(seed, roomIndex) {
-  const combat = createCombat(seed + roomIndex * 101);
-  combat.enemy.hp = DUNGEON_ROOMS[roomIndex].enemyHp;
-  combat.enemy.maxHp = DUNGEON_ROOMS[roomIndex].enemyHp;
-  if (roomIndex === 1) {
-    combat.enemy.x = 248;
-    combat.enemy.y = 104;
-  }
-  combat.log = `进入${DUNGEON_ROOMS[roomIndex].name}。前方出现了新的威胁。`;
+  const room = DUNGEON_ROOMS[roomIndex];
+  const combat = createCombat(seed + roomIndex * 101, room.enemyKind);
+  combat.enemy.x = room.x;
+  combat.enemy.y = room.y;
+  combat.log = `进入${room.name}。遭遇：${room.enemyLabel}。`;
   return combat;
 }
 
