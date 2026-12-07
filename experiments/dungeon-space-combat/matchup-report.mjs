@@ -33,7 +33,7 @@ export function simulateMatchup(weaponKind, enemyKind) {
     damageDealt: combat.player.damage,
     hitsTaken: combat.enemy.hits,
     damageTaken: combat.enemy.damage,
-    dodgeAttempts: combat.player.dodges,
+    dodgeAttempts: combat.player.dodges,\n    averageDistance: Number((combat.player.distanceTotal / combat.player.distanceSamples).toFixed(1)),\n    minimumDistance: Number(combat.player.minDistance.toFixed(1)),
   });
 }
 
@@ -45,10 +45,10 @@ export function buildMatchupMatrix() {
 
 function printReport() {
   const rows = buildMatchupMatrix();
-  console.log('Weapon × enemy matchup matrix (baseline, no blessings)');
+  console.log('Weapon × enemy matchup matrix (weapon spacing AI, no blessings)');
   console.table(rows);
   console.log(
-    'Note: seed is currently an identifier only; combat uses deterministic rules, not randomized trials.',
+    'Note: seed is currently an identifier only; combat uses deterministic rules, not randomized trials. Distances are average/minimum player-enemy spacing in pixels.',
   );
 }
 
