@@ -76,16 +76,23 @@ function moveAway(actor, target, speed, dt) {
 }
 
 function dodgeTelegraph(player, enemy, dt) {
-  const dx = enemy.targetX - player.x;
-  const dy = enemy.targetY - player.y;
-  const distance = Math.hypot(dx, dy);
+  let dx = enemy.targetX - player.x;
+  let dy = enemy.targetY - player.y;
+  let distance = Math.hypot(dx, dy);
   const blastReach = SPITTER.blastRadius + 8;
   if (distance > blastReach) return false;
 
+  // If the marker is centered exactly under the player, sidestep perpendicular
+  // to the enemy-to-player line instead of producing a zero-length movement.
+  if (distance < 0.001) {
+    dx = player.x - enemy.x;
+    dy = player.y - enemy.y;
+    distance = Math.hypot(dx, dy) || 1;
+  }
+
   // A deterministic perpendicular sidestep: no RNG, teleporting or perfect immunity.
   const side = ((Math.floor(player.x + player.y) + enemy.attacks) % 2 === 0) ? 1 : -1;
-  const length = distance || 1;
-  const direction = { x: -dy / length * side, y: dx / length * side };
+  const direction = { x: -dy / distance * side, y: dx / distance * side };
   const travel = Math.min(PLAYER.speed * 1.25 * dt, 8);
   player.x += direction.x * travel;
   player.y += direction.y * travel;
