@@ -128,7 +128,21 @@ describe('weapon loadouts', () => {
     expect(run.phase).toMatch(/won|lost/);
   });
 
-  it('rejects unknown weapons rather than silently falling back', () => {
+
+  it.each([
+    ['shortblade', 40, 6],
+    ['spear', 60, 5],
+    ['staff', 90, 4],
+  ])('%s deals its configured damage at its effective range', (weaponKind, distance, damage) => {
+    const combat = createCombat(11, 'spitter', weaponKind);
+    combat.player.x = combat.enemy.x;
+    combat.player.y = combat.enemy.y + distance;
+    startCombat(combat);
+    advanceCombat(combat, 1 / 60);
+    expect(combat.enemy.hp).toBe(ENEMY_TYPES.spitter.maxHp - damage);
+    expect(combat.player.damage).toBe(damage);
+  });
+\n  it('rejects unknown weapons rather than silently falling back', () => {
     expect(() => createCombat(1, 'spitter', 'unknown')).toThrow('Unknown weapon kind: unknown');
   });
 });
