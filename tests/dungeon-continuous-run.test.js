@@ -142,7 +142,8 @@ describe('weapon loadouts', () => {
     expect(combat.enemy.hp).toBe(ENEMY_TYPES.spitter.maxHp - damage);
     expect(combat.player.damage).toBe(damage);
   });
-\n  it('rejects unknown weapons rather than silently falling back', () => {
+
+  it('rejects unknown weapons rather than silently falling back', () => {
     expect(() => createCombat(1, 'spitter', 'unknown')).toThrow('Unknown weapon kind: unknown');
   });
 });
