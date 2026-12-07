@@ -4,6 +4,7 @@ import { BLESSINGS, EXPANDED_BLESSINGS, BLESSING_MODE_V2, drawBlessings, isValid
 import { createSortie, stepSortie } from "../src/systems/sortie-sim.js";
 import { replaySortieProgress } from "../src/systems/sortie-trace.js";
 import { advanceAutoEncounter, getOwnedAutoEncounterSkills } from "../src/systems/auto-encounter.js";
+import { listActionOpportunities } from "../src/systems/action-opportunities.js";
 import { selectAdventureOpportunity } from "../src/systems/autonomous-adventure.js";
 import { assertRestorableSnapshot } from "../src/services/persistence.js";
 
@@ -125,7 +126,7 @@ describe("3J expanded blessing pool",()=>{
       const chosen=offer.options.find(id=>!BLESSINGS.some(b=>b.id===id))||offer.options[0];
       expect(Engine.applyCommand(restored,{operationId:"pick",type:"build",args:[w.id,chosen,false]}).ok).toBe(true);
       assertRestorableSnapshot({run:restored,profile:null},Engine.VERSION);
-      const next=selectAdventureOpportunity(restored);
+      const next=listActionOpportunities(restored,w.worldNumber).find(o=>o.actionId==="fight");
       expect(next).toBeTruthy();
       const after=fight(restored,next);
       expect(after.worlds[0].flags.blessings).toEqual([chosen]);
