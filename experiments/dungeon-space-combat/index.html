@@ -61,7 +61,6 @@
   };
   let state = createCombat();
   let previous = 0;
-  let frame = 0;
 
   function text(value, x, y, color = '#eee7d2', size = 11) {
     ctx.fillStyle = color;
@@ -141,15 +140,13 @@
     const delta = previous ? Math.min((now - previous) / 1000, 0.1) : 0;
     previous = now;
     advanceCombat(state, delta);
-    if (state.phase === 'running') frame += 1;
-    if (frame % 3 === 0) render();
+    render();
     requestAnimationFrame(loop);
   }
 
   ui.start.addEventListener('click', () => {
     if (['won', 'lost'].includes(state.phase)) state = createCombat(state.seed + 1);
     startCombat(state);
-    frame = 0;
     render();
   });
 
