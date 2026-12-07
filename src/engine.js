@@ -4,7 +4,7 @@ import { replaySortieTrace, sortieIdentity, sortieSeed, sortieTraceFingerprint }
 import { previewSortieRewards } from "./systems/sortie-rewards.js";
 import { SORTIE, isValidSortieSkillLevels } from "./config/sortie-data.js";
 import { getAutoEncounterSkillLevels } from "./systems/auto-encounter.js";
-import { BLESSING_MODE, BLESSING_MODE_V2, BLESSING_LIMIT, blessingById, blessingEffects, drawBlessings, getWorldBlessings, isValidBlessings } from "./config/blessings.js";
+import { BLESSING_MODE, BLESSING_MODE_V2, BLESSING_MODE_V3, BLESSING_VICTORY_MILESTONES, blessingLimit, blessingById, blessingEffects, drawBlessings, getWorldBlessings, isValidBlessings } from "./config/blessings.js";
 import { WORLDS, POWERS, COMBOS, THRESHOLDS, LABELS } from "./config/game-data.js";
 import { BALANCE, dailyDoomPressure } from "./config/balance.js";
 import { selectAutonomousAction } from "./systems/action-policy.js";
@@ -106,6 +106,9 @@ const MultiworldEngine = (function () {
   }
   function freshBlessingRunV2(...args){
     var s=freshActionRun(...args);s.blessingMode=BLESSING_MODE_V2;return s;
+  }
+  function freshBlessingRunV3(...args){
+    var s=freshActionRun(...args);s.blessingMode=BLESSING_MODE_V3;return s;
   }
   function byId(s,id){
     var matches=s.worlds.filter(function(w){return w.id===id;});
@@ -262,7 +265,7 @@ const MultiworldEngine = (function () {
   function offerBuild(s,w,reason) {
     var blessings=getWorldBlessings(s,w);
     if(blessings!==undefined){
-      if(!s.waves||w.status!=="running"||blessings.length>=BLESSING_LIMIT||w.build.triggers[reason]||w.build.pending)return;
+      if(!s.waves||w.status!=="running"||blessings.length>=blessingLimit(s.blessingMode)||w.build.triggers[reason]||w.build.pending)return;
       var options=drawBlessings(blessings,()=>random(w,"buildRng"),s.blessingMode);
       if(!options.length)return;
       w.build.triggers[reason]=true;
@@ -283,16 +286,25 @@ const MultiworldEngine = (function () {
     w.build.pending={id:w.id+"/build/"+(++s.sequence),reason:reason,options:candidates.slice(0,3).map(function(p){return p.id;}),due:s.day+2};
     log(s,w.id,"获得战技觉醒机会，可选一项或等待自动构筑。","minor");
   }
+  function offerVictoryBlessing(s,w){
+    if(s.blessingMode!==BLESSING_MODE_V3||w.id!=="lingzai"||w.build.pending)return;
+    for(const threshold of BLESSING_VICTORY_MILESTONES){
+      if((w.flags.blessingWins||0)<threshold)continue;
+      offerBuild(s,w,"实战胜利"+threshold+"次");
+      if(w.build.pending)return;
+    }
+  }
   function chooseBuild(s,worldId,powerId,automatic){
     var w=byId(s,worldId);
     if(!w||!w.build.pending||w.status!=="running")return {ok:false,error:"没有可用的战技选择"};
     if(w.build.pending.options.indexOf(powerId)<0)return {ok:false,error:"不在本次候选列表"};
     if(w.build.pending.kind==="blessing"){
       var blessings=getWorldBlessings(s,w);
-      if(!blessings||!isValidBlessings([...blessings,powerId],s.blessingMode)||blessings.length>=BLESSING_LIMIT)return {ok:false,error:"祝福不可选择"};
+      if(!blessings||!isValidBlessings([...blessings,powerId],s.blessingMode)||blessings.length>=blessingLimit(s.blessingMode))return {ok:false,error:"祝福不可选择"};
       w.flags.blessings=[...blessings,powerId];w.build.count++;w.build.pending=null;
       recordBuildChoice(w,automatic,false);
       log(s,w.id,"获得祝福："+blessingById(powerId).name+"。","major");
+      offerVictoryBlessing(s,w);
       return {ok:true};
     }
     var p=POWERS[w.id].find(function(x){return x.id===powerId;});
@@ -665,6 +677,10 @@ const MultiworldEngine = (function () {
         if(formalEncounter&&sortie.outcome==="won"){
           if(effects.winRelief)addD(w,-effects.winRelief);
           if(blessings!==undefined)offerBuild(s,w,"首次实战胜利");
+          if(s.blessingMode===BLESSING_MODE_V3&&w.id==="lingzai"){
+            w.flags.blessingWins=(w.flags.blessingWins||0)+1;
+            offerVictoryBlessing(s,w);
+          }
           if(clearingThreat){
             w.threat.progress++;addD(w,-0.6);
             if(w.threat.progress>=2){w.queuedBoss=true;w.threat.status="awaiting_alpha";log(s,w.id,"巢群外围已肃清，首领挑战即将开启。","major");}
@@ -1175,7 +1191,7 @@ const MultiworldEngine = (function () {
   }
 
   return {VERSION:VERSION,WORLDS:WORLDS,POWERS:POWERS,COMBOS:COMBOS,LABELS:LABELS,THRESHOLDS:THRESHOLDS,
-    fresh:fresh,freshActionRun:freshActionRun,freshBlessingRun:freshBlessingRun,freshBlessingRunV2:freshBlessingRunV2,executeOpportunity:executeOpportunity,restore:restore,step:step,previewNextAction:previewNextAction,beginEncounter:(s,id)=>beginEncounter(s,id),
+    fresh:fresh,freshActionRun:freshActionRun,freshBlessingRun:freshBlessingRun,freshBlessingRunV2:freshBlessingRunV2,freshBlessingRunV3:freshBlessingRunV3,executeOpportunity:executeOpportunity,restore:restore,step:step,previewNextAction:previewNextAction,beginEncounter:(s,id)=>beginEncounter(s,id),
     setEncounterMission:setEncounterMission,setEncounterMode:setEncounterMode,handoffEncounterToAI:handoffEncounterToAI,
     settleEncounter:settleEncounter,settleSortie:settleSortie,byId:byId,info:info,advise:advise,availableAP:availableAP,chooseBuild:outsideEncounter(chooseBuild),
     setStrategy:outsideEncounter(setStrategy),retreat:outsideEncounter(retreat),exitRetreat:outsideEncounter(exitRetreat),aid:outsideEncounter(aid),fuse:outsideEncounter(fuse),
