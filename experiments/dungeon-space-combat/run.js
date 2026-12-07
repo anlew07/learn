@@ -39,22 +39,22 @@ export const DUNGEON_ROOMS = Object.freeze([
 
 const ROOM_TRANSITION_SECONDS = 0.85;
 
-function createRoomCombat(seed, roomIndex) {
+function createRoomCombat(seed, roomIndex, weaponKind) {
   const room = DUNGEON_ROOMS[roomIndex];
-  const combat = createCombat(seed + roomIndex * 101, room.enemyKind);
+  const combat = createCombat(seed + roomIndex * 101, room.enemyKind, weaponKind);
   combat.enemy.x = room.x;
   combat.enemy.y = room.y;
   combat.log = `进入${room.name}。遭遇：${room.enemyLabel}。`;
   return combat;
 }
 
-export function createDungeonRun(seed = 1) {
+export function createDungeonRun(seed = 1, weaponKind = 'shortblade') {
   return {
     seed,
     phase: 'ready',
     roomIndex: 0,
     transitionElapsed: 0,
-    combat: createRoomCombat(seed, 0),
+    weaponKind,\n    combat: createRoomCombat(seed, 0, weaponKind),
     log: '沿着石径进入地牢。角色会自主探索并处理遭遇。',
   };
 }
@@ -86,7 +86,7 @@ export function resumeDungeonRun(run) {
 function enterNextRoom(run) {
   run.roomIndex += 1;
   run.transitionElapsed = 0;
-  run.combat = createRoomCombat(run.seed, run.roomIndex);
+  run.combat = createRoomCombat(run.seed, run.roomIndex, run.weaponKind);
   startCombat(run.combat);
   run.log = `穿过通道，进入${DUNGEON_ROOMS[run.roomIndex].name}。`;
 }
