@@ -109,6 +109,7 @@ export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shor
     },
     enemy: {
       kind: type.id,
+      enraged: false,
       x: 160, y: 92, hp: type.maxHp, maxHp: type.maxHp,
       cooldown: 0.55, windup: 0, targetX: 160, targetY: 278,
       attacks: 0, damage: 0, hits: 0,
@@ -192,15 +193,16 @@ function resolveEnemyAttack(state, type) {
   const impactX = type.attackMode === 'melee' ? enemy.x : enemy.targetX;
   const impactY = type.attackMode === 'melee' ? enemy.y : enemy.targetY;
   const distance = Math.hypot(player.x - impactX, player.y - impactY);
+  const attackDamage = type.attack + (enemy.enraged ? 1 : 0);
   if (distance <= type.reach) {
-    player.hp = Math.max(0, player.hp - type.attack);
+    player.hp = Math.max(0, player.hp - attackDamage);
     enemy.hits += 1;
-    enemy.damage += type.attack;
-    state.log = `${type.name}命中！冒险者受到 ${type.attack} 点伤害。`;
+    enemy.damage += attackDamage;
+    state.log = `${type.name}命中！冒险者受到 ${attackDamage} 点伤害。`;
   } else {
     state.log = `${type.name}的攻击落空，冒险者躲开了危险。`;
   }
-  enemy.cooldown = type.interval;
+  enemy.cooldown = type.interval * (enemy.enraged ? 0.8 : 1);
 }
 
 function tick(state, dt) {
@@ -230,6 +232,10 @@ function tick(state, dt) {
   const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
   if (player.cooldown === 0 && distance <= attackReach) {
     enemy.hp = Math.max(0, enemy.hp - attackDamage);
+    if (enemy.kind === 'brute' && !enemy.enraged && enemy.hp <= enemy.maxHp * 0.5) {
+      enemy.enraged = true;
+      state.log = '石甲督军的护甲崩裂，进入狂怒阶段！攻击更猛烈了。';
+    }
     player.cooldown = attackInterval;
     player.attacks += 1;
     player.damage += attackDamage;
@@ -262,7 +268,7 @@ function tick(state, dt) {
       if (currentDistance < type.preferredRange - type.rangeTolerance) {
         moveAway(enemy, player, 35, dt);
       } else if (currentDistance > type.preferredRange + type.rangeTolerance) {
-        moveToward(enemy, player, type.speed, dt);
+        moveToward(enemy, player, type.speed * (enemy.enraged ? 1.25 : 1), dt);
       }
     } else if (currentDistance > type.reach + 10) {
       moveToward(enemy, player, type.speed, dt);
