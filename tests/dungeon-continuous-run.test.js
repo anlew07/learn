@@ -186,5 +186,16 @@ describe('inter-room blessings', () => {
     expect(quick.player.damage).toBe(base.player.damage);
     expect(BLESSING_TYPES.long_stride.reach).toBe(14);
     expect(BLESSING_TYPES.quick_hands.intervalMultiplier).toBe(0.88);
+
+    const outsideBaseRange = createCombat(2, 'spitter', 'shortblade');
+    const outsideBlessedRange = createCombat(2, 'spitter', 'shortblade', ['long_stride']);
+    for (const combat of [outsideBaseRange, outsideBlessedRange]) {
+      combat.player.x = combat.enemy.x;
+      combat.player.y = combat.enemy.y + 55;
+      startCombat(combat);
+      advanceCombat(combat, 1 / 60);
+    }
+    expect(outsideBaseRange.player.attacks).toBe(0);
+    expect(outsideBlessedRange.player.attacks).toBe(1);
   });
 });
