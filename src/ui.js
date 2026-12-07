@@ -7,7 +7,7 @@ import { applyTextSize, readTextSize, setTextSize, supportPageHtml } from "./ui/
 applyTextSize();
 import Engine from "./engine.js";
 import { ACTION_MODE } from "./systems/action-opportunities.js";
-import { BLESSING_MODE, BLESSING_MODE_V2, isBlessingMode, blessingById, getWorldBlessings, activeBlessingCombos, nextBlessingCombos } from "./config/blessings.js";
+import { BLESSING_MODE, BLESSING_MODE_V2, BLESSING_MODE_V3, blessingLimit, isBlessingMode, blessingById, getWorldBlessings, activeBlessingCombos, nextBlessingCombos } from "./config/blessings.js";
 import { ADVENTURE_STEP_MS, createAdventure, selectAdventureOpportunity, consumeAdventureAction, adventureStopReason } from "./systems/autonomous-adventure.js";
 import { SORTIE } from "./config/sortie-data.js";
 import { stepSortie, advanceSortie, chooseSortieSkill, retreatSortie, DURATION_TICKS } from "./systems/sortie-sim.js";
@@ -40,7 +40,7 @@ const TEMPOS = DAY_DURATION_MS;
 const labelStrategies = {growth:"成长优先",clear:"排险优先",rescue:"拯救优先"};
 const isDebug = new URLSearchParams(location.search).has("debug");
 const blessingPreviewVersion = new URLSearchParams(location.search).get("blessings");
-const blessingPreview = ["1","2"].includes(blessingPreviewVersion);
+const blessingPreview = ["1","2","3"].includes(blessingPreviewVersion);
 const actionPreview = blessingPreview || new URLSearchParams(location.search).get("action") === "1";
 const isActionRun = () => run?.actionMode === ACTION_MODE;
 let run = null, profile = {runCount:0,worldsSaved:0,shards:0,legacyUnlocks:[],activeLegacyId:""}, tab = isDebug ? "world" : "scene", tickStarted = performance.now();
@@ -285,7 +285,7 @@ function eventHtml(w){
 
 function buildHtml(w){
  const b=w.build.pending;
- if(b.kind==="blessing")return '<section class="panel build-panel" data-blessing-offer><h3>✧ 随机祝福</h3><p class="hint">三选一，本世界持续生效。</p><div class="build-choice">'+b.options.map(id=>{
+ if(b.kind==="blessing")return '<section class="panel build-panel" data-blessing-offer><h3>✧ 随机祝福'+(run.blessingMode===BLESSING_MODE_V3?' · '+(getWorldBlessings(run,w).length+1)+'/'+blessingLimit(run.blessingMode):'')+'</h3><p class="hint">三选一，本世界持续生效。</p><div class="build-choice">'+b.options.map(id=>{
   const blessing=blessingById(id);
   const combos=nextBlessingCombos(getWorldBlessings(run,w),id);
   return '<button data-action="build" data-world="'+w.id+'" data-power="'+id+'"><b>'+esc(blessing.name)+(blessing.rarity==='rare'?' · 稀有':'')+'</b><small class="build-counter-hint">'+esc(blessing.detail)+'</small>'+combos.map(c=>'<small class="success-text">联动：'+esc(c.name)+' · '+esc(c.detail)+'</small>').join("")+'</button>';
@@ -712,7 +712,7 @@ function partyHtml() {
  '<h3>'+esc(w.name)+' · Lv'+w.level+'</h3><p class="muted">'+esc(info.stage)+' · '+worldStatus(w)+'</p></div></div>'+
  '<p class="party-equipment"><b>已装备战技</b>　'+(powers.length?
  powers.map(p=>esc(Engine.POWERS[w.id]?.find(item=>item.id===p.id)?.name||p.id)+' Lv'+p.lv).join(' / '):'尚未觉醒')+'</p>'+
- (getWorldBlessings(run,w)!==undefined?'<section data-owned-blessings><b>已获祝福</b>'+getWorldBlessings(run,w).map(id=>'<p><b>'+esc(blessingById(id).name)+'</b> · '+esc(blessingById(id).detail)+'</p>').join("")+activeBlessingCombos(getWorldBlessings(run,w)).map(c=>'<p class="success-text"><b>联动：'+esc(c.name)+'</b> · '+esc(c.detail)+'</p>').join("")+'</section>':'')+
+ (getWorldBlessings(run,w)!==undefined?'<section data-owned-blessings><b>已获祝福'+(run.blessingMode===BLESSING_MODE_V3?' '+getWorldBlessings(run,w).length+'/'+blessingLimit(run.blessingMode):'')+'</b>'+getWorldBlessings(run,w).map(id=>'<p><b>'+esc(blessingById(id).name)+'</b> · '+esc(blessingById(id).detail)+'</p>').join("")+activeBlessingCombos(getWorldBlessings(run,w)).map(c=>'<p class="success-text"><b>联动：'+esc(c.name)+'</b> · '+esc(c.detail)+'</p>').join("")+'</section>':'')+
  (w.build?.evolved?'<p class="pill good">已进化：'+esc(w.build.evolutionName)+'</p>':'')+
  (run.waves&&w.lastCombat?combatHtml(w.lastCombat):'<p class="hint">暂无防线记录，分身会自主应战。</p>')+
  '</section>';
@@ -1466,8 +1466,8 @@ function confirmNew(mode="full"){
  const waves=document.querySelector("#waves-enabled")?.checked??run?.waves??true;
  dailyActionReceipt=null;
  const actionMode=actionPreview||isActionRun();
- const blessingMode=blessingPreviewVersion==="2"?BLESSING_MODE_V2:blessingPreviewVersion==="1"?BLESSING_MODE:run?.blessingMode;
- run=(blessingMode===BLESSING_MODE_V2?Engine.freshBlessingRunV2:isBlessingMode(blessingMode)?Engine.freshBlessingRun:actionMode?Engine.freshActionRun:Engine.fresh)(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
+ const blessingMode=blessingPreviewVersion==="3"?BLESSING_MODE_V3:blessingPreviewVersion==="2"?BLESSING_MODE_V2:blessingPreviewVersion==="1"?BLESSING_MODE:run?.blessingMode;
+ run=(blessingMode===BLESSING_MODE_V3?Engine.freshBlessingRunV3:blessingMode===BLESSING_MODE_V2?Engine.freshBlessingRunV2:isBlessingMode(blessingMode)?Engine.freshBlessingRun:actionMode?Engine.freshActionRun:Engine.fresh)(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
  if(!actionMode)run.autoAdvance=!isDebug;
  run.onboardingFocus=!actionMode&&mode==="focus"&&profile.runCount===0;
  tab=actionMode||!isDebug?"scene":"world";sceneWorldId="lingzai";scenePanel="";
