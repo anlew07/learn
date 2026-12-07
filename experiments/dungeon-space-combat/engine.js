@@ -8,15 +8,15 @@ export const BLESSING_TYPES = Object.freeze({
 export const WEAPON_TYPES = Object.freeze({
   shortblade: Object.freeze({
     id: 'shortblade', name: '旅人短剑', role: '均衡近战',
-    damage: 6, reach: 46, interval: 0.72, color: '#e0c17f',
+    damage: 6, reach: 46, preferredRange: 0, interval: 0.72, color: '#e0c17f',
   }),
   spear: Object.freeze({
     id: 'spear', name: '巡林长枪', role: '长距离突刺',
-    damage: 5, reach: 72, interval: 0.92, color: '#8fb8a0',
+    damage: 5, reach: 72, preferredRange: 56, interval: 0.92, color: '#8fb8a0',
   }),
   staff: Object.freeze({
     id: 'staff', name: '星纹法杖', role: '远程法术',
-    damage: 4, reach: 104, interval: 0.78, color: '#9e9bd4',
+    damage: 4, reach: 104, preferredRange: 84, interval: 0.78, color: '#9e9bd4',
   }),
 });
 
@@ -94,6 +94,7 @@ export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shor
     player: {
       x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0, weapon: weapon.id, blessings: [...blessings],
       attacks: 0, damage: 0, dodges: 0,
+      distanceTotal: 0, distanceSamples: 0, minDistance: Number.POSITIVE_INFINITY,
     },
     enemy: {
       kind: type.id,
@@ -210,14 +211,18 @@ function tick(state, dt) {
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);
 
   const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-  if (distance > attackReach) {
-    moveToward(player, enemy, PLAYER.speed, dt);
-  } else if (player.cooldown === 0) {
+  if (player.cooldown === 0 && distance <= attackReach) {
     enemy.hp = Math.max(0, enemy.hp - attackDamage);
     player.cooldown = attackInterval;
     player.attacks += 1;
     player.damage += attackDamage;
     state.log = `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
+  } else if (weapon.preferredRange > 0 && distance < weapon.preferredRange) {
+    // Long-reach loadouts try to recover their spacing instead of face-tanking.
+    // Retreat speed is intentionally below approach speed; telegraphed dodges remain separate.
+    moveAway(player, enemy, PLAYER.speed * 0.84, dt);
+  } else if (distance > attackReach) {
+    moveToward(player, enemy, PLAYER.speed, dt);
   }
 
   if (enemy.hp > 0) {
@@ -247,6 +252,10 @@ function tick(state, dt) {
 
   clampActor(player);
   clampActor(enemy);
+  const finalDistance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+  player.distanceTotal += finalDistance;
+  player.distanceSamples += 1;
+  player.minDistance = Math.min(player.minDistance, finalDistance);
 
   if (enemy.hp === 0) {
     state.phase = 'won';
