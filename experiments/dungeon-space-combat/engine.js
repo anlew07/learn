@@ -1,5 +1,25 @@
 export const ROOM = Object.freeze({ width: 320, height: 360, padding: 24 });
-export const PLAYER = Object.freeze({ maxHp: 30, speed: 76, attack: 6, reach: 46, interval: 0.72 });
+export const PLAYER = Object.freeze({ maxHp: 30, speed: 76 });
+export const WEAPON_TYPES = Object.freeze({
+  shortblade: Object.freeze({
+    id: 'shortblade', name: '旅人短剑', role: '均衡近战',
+    damage: 6, reach: 46, interval: 0.72, color: '#e0c17f',
+  }),
+  spear: Object.freeze({
+    id: 'spear', name: '巡林长枪', role: '长距离突刺',
+    damage: 5, reach: 72, interval: 0.92, color: '#8fb8a0',
+  }),
+  staff: Object.freeze({
+    id: 'staff', name: '星纹法杖', role: '远程法术',
+    damage: 4, reach: 104, interval: 0.78, color: '#9e9bd4',
+  }),
+});
+
+function getWeaponType(kind) {
+  const weapon = WEAPON_TYPES[kind];
+  if (!weapon) throw new Error(`Unknown weapon kind: ${kind}`);
+  return weapon;
+}
 
 export const ENEMY_TYPES = Object.freeze({
   spitter: Object.freeze({
@@ -58,14 +78,15 @@ function getEnemyType(kind) {
   return type;
 }
 
-export function createCombat(seed = 1, enemyKind = 'spitter') {
+export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shortblade') {
   const type = getEnemyType(enemyKind);
+  const weapon = getWeaponType(weaponKind);
   return {
     seed,
     phase: 'ready',
     elapsed: 0,
     player: {
-      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0,
+      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0, weapon: weapon.id,
       attacks: 0, damage: 0, dodges: 0,
     },
     enemy: {
@@ -172,14 +193,10 @@ function tick(state, dt) {
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);
 
   const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-  if (distance > PLAYER.reach) {
+  const weapon = getWeaponType(player.weapon);\n  if (distance > weapon.reach) {
     moveToward(player, enemy, PLAYER.speed, dt);
   } else if (player.cooldown === 0) {
-    enemy.hp = Math.max(0, enemy.hp - PLAYER.attack);
-    player.cooldown = PLAYER.interval;
-    player.attacks += 1;
-    player.damage += PLAYER.attack;
-    state.log = `短剑命中${type.name}。`;
+    enemy.hp = Math.max(0, enemy.hp - weapon.damage);\n    player.cooldown = weapon.interval;\n    player.attacks += 1;\n    player.damage += weapon.damage;\n    state.log = `${weapon.name}命中${type.name}，造成 ${weapon.damage} 点伤害。`;
   }
 
   if (enemy.hp > 0) {
