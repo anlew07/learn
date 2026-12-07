@@ -66,6 +66,7 @@
     enemyHp: document.querySelector('#enemy-hp'),
     enemyRole: document.querySelector('#enemy-role'),
     playerBar: document.querySelector('#player-bar'),
+    playerWeapon: document.querySelector('.hud .panel:first-child small'),
     enemyBar: document.querySelector('#enemy-bar'),
     message: document.querySelector('#message'),
     weapon: document.querySelector('#weapon'),
@@ -154,6 +155,7 @@
     const enemy = state.combat.enemy;
     const enemyMaxHp = enemy.maxHp || 24;
     ui.playerHp.textContent = `生命 ${player.hp} / 30`;
+    ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}`;
     ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
     ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
