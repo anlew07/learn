@@ -192,7 +192,7 @@ export function assertRestorableSnapshot({ run, profile }, version) {
           Array.isArray(world.flags) ||
           !isValidBlessings(world.flags.blessings,run.blessingMode) ||
           (world.flags.blessings!==undefined&&(!isBlessingMode(run.blessingMode)||world.id!=="lingzai")) ||
-          (world.build?.pending?.kind==="blessing" && (run.blessingMode!==BLESSING_MODE||world.id!=="lingzai"||
+          (world.build?.pending?.kind==="blessing" && (!isBlessingMode(run.blessingMode)||world.id!=="lingzai"||
             !Array.isArray(world.build.pending.options)||world.build.pending.options.length!==3||
             new Set(world.build.pending.options).size!==3||world.build.pending.options.some(id=>!blessingPool(run.blessingMode).some(b=>b.id===id)||world.flags.blessings?.includes(id)))) ||
           !world.build ||
