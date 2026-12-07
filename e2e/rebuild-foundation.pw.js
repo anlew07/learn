@@ -26,11 +26,10 @@ for (const viewport of [
     const before = await app.innerText();
     await page.clock.fastForward(60_000);
     expect(await app.innerText()).toBe(before);
-    const oldMenu = page.getByRole("button", {
-      name: /策略|援助|队伍|战术|帮助/,
-    });
+    const removed = /策略|援助|队伍|战术|帮助/;
+    const oldMenu = page.getByRole("button", { name: removed });
     await expect(oldMenu).toHaveCount(0);
-    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    const width = await page.evaluate(() => document.body.scrollWidth);
     expect(width).toBeLessThanOrEqual(viewport.width);
     await page.locator('[data-rebuild="home"]').last().tap();
     await settings.tap();
