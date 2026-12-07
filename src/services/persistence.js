@@ -2,7 +2,7 @@ import { getMany, setMany } from "idb-keyval";
 import { LEGACY_DOCTRINES } from "../config/legacy-doctrines.js";
 import { isValidSortieSkillLevels } from "../config/sortie-data.js";
 import { ACTION_MODE, getPendingActionIntent } from "../systems/action-opportunities.js";
-import { isBlessingMode, isValidBlessings, getWorldBlessings, blessingPool } from "../config/blessings.js";
+import { BLESSING_MODE_V3, isBlessingMode, isValidBlessings, getWorldBlessings, blessingPool, blessingLimit } from "../config/blessings.js";
 
 const LEGACY_IDS = new Set(LEGACY_DOCTRINES.map((item) => item.id));
 
@@ -191,8 +191,10 @@ export function assertRestorableSnapshot({ run, profile }, version) {
           typeof world.flags !== "object" ||
           Array.isArray(world.flags) ||
           !isValidBlessings(world.flags.blessings,run.blessingMode) ||
+          (world.flags.blessingWins!==undefined&&(run.blessingMode!==BLESSING_MODE_V3||world.id!=="lingzai"||!Number.isInteger(world.flags.blessingWins)||world.flags.blessingWins<0||world.flags.blessingWins>run.day)) ||
           (world.flags.blessings!==undefined&&(!isBlessingMode(run.blessingMode)||world.id!=="lingzai")) ||
           (world.build?.pending?.kind==="blessing" && (!isBlessingMode(run.blessingMode)||world.id!=="lingzai"||
+            (world.flags.blessings?.length||0)>=blessingLimit(run.blessingMode)||
             !Array.isArray(world.build.pending.options)||world.build.pending.options.length!==3||
             new Set(world.build.pending.options).size!==3||world.build.pending.options.some(id=>!blessingPool(run.blessingMode).some(b=>b.id===id)||world.flags.blessings?.includes(id)))) ||
           !world.build ||

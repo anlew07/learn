@@ -1,8 +1,12 @@
 // An opt-in content experiment. No new currency, equipment slots or RNG stream.
 export const BLESSING_MODE = "blessings-v1";
 export const BLESSING_MODE_V2 = "blessings-v2";
-export const isBlessingMode = mode => mode === BLESSING_MODE || mode === BLESSING_MODE_V2;
+export const BLESSING_MODE_V3 = "blessings-v3";
+export const isBlessingMode = mode => [BLESSING_MODE, BLESSING_MODE_V2, BLESSING_MODE_V3].includes(mode);
 export const BLESSING_LIMIT = 4;
+export const GROWTH_BLESSING_LIMIT = 6;
+export const blessingLimit = mode => mode === BLESSING_MODE_V3 || mode === undefined ? GROWTH_BLESSING_LIMIT : BLESSING_LIMIT;
+export const BLESSING_VICTORY_MILESTONES = Object.freeze([4, 8]);
 export const BLESSINGS = Object.freeze([
   {id:"edge",name:"破阵剑意",detail:"普通攻击伤害 +1",weaponDamage:1},
   {id:"tempo",name:"疾剑诀",detail:"普通攻击间隔缩短 20%",cooldown:0.8},
@@ -29,7 +33,7 @@ export const EXPANDED_BLESSINGS = Object.freeze([...BLESSINGS, ...[
   {id:"repulse",name:"震空诀",detail:"每 4 秒将 65 范围内敌人向外推开 35 距离",repulse:1},
   {id:"reversal",name:"逆境剑鸣",detail:"实际受伤且存活时，对 70 范围内敌人造成 1 伤害",reversal:1},
 ].map(Object.freeze)]);
-export const blessingPool = mode => mode === BLESSING_MODE_V2 ? EXPANDED_BLESSINGS : BLESSINGS;
+export const blessingPool = mode => mode === BLESSING_MODE_V2 || mode === BLESSING_MODE_V3 ? EXPANDED_BLESSINGS : BLESSINGS;
 export const blessingById = id => EXPANDED_BLESSINGS.find(b=>b.id===id);
 
 // Combination effects are derived from owned IDs, never paid or stored twice.
@@ -51,7 +55,7 @@ export function nextBlessingCombos(owned,id) {
 }
 
 export function isValidBlessings(ids, mode) {
-  return ids === undefined || (Array.isArray(ids) && ids.length <= BLESSING_LIMIT &&
+  return ids === undefined || (Array.isArray(ids) && ids.length <= blessingLimit(mode) &&
     new Set(ids).size === ids.length && ids.every(id=>mode === undefined ? Boolean(blessingById(id)) : blessingPool(mode).some(b=>b.id===id)));
 }
 export function getWorldBlessings(run,world) {
@@ -75,16 +79,30 @@ export function blessingEffects(ids) {
   return effects;
 }
 export function drawBlessings(owned, random, mode = BLESSING_MODE) {
-  if(!isValidBlessings(owned,mode) || owned.length>=BLESSING_LIMIT)return [];
-  if(mode===BLESSING_MODE_V2){
+  if(!isValidBlessings(owned,mode) || owned.length>=blessingLimit(mode))return [];
+  if(mode===BLESSING_MODE_V2 || mode===BLESSING_MODE_V3){
     const pool=EXPANDED_BLESSINGS.filter(b=>!owned.includes(b.id));
     const choices=[];
-    while(choices.length<3&&pool.length){
-      const weight=b=>b.rarity==="rare"?1:3;
-      let roll=random()*pool.reduce((sum,b)=>sum+weight(b),0);
-      let index=pool.findIndex(b=>(roll-=weight(b))<0);
-      if(index<0)index=pool.length-1;
-      choices.push(pool.splice(index,1)[0].id);
+    const weight=b=>b.rarity==="rare"?1:3;
+    function take(candidates) {
+      let roll=random()*candidates.reduce((sum,b)=>sum+weight(b),0);
+      const chosen=candidates.find(b=>(roll-=weight(b))<0) ?? candidates[candidates.length-1];
+      pool.splice(pool.indexOf(chosen),1);
+      choices.push(chosen.id);
+    }
+    // At most one reserved synergy slot; the other two stay random.
+    // Once a combo is complete, incomplete alternatives remain eligible.
+    if(mode===BLESSING_MODE_V3){
+      const partners=pool.filter(b=>nextBlessingCombos(owned,b.id).length>0);
+      if(partners.length)take(partners);
+    }
+    while(choices.length<3&&pool.length)take(pool);
+    // Preserve v2's exact RNG stream. V3 randomizes the guided slot position.
+    if(mode===BLESSING_MODE_V3){
+      for(let i=choices.length-1;i>0;i--){
+        const j=Math.floor(random()*(i+1));
+        [choices[i],choices[j]]=[choices[j],choices[i]];
+      }
     }
     return choices;
   }
