@@ -54,7 +54,8 @@ export function createDungeonRun(seed = 1, weaponKind = 'shortblade') {
     phase: 'ready',
     roomIndex: 0,
     transitionElapsed: 0,
-    weaponKind,\n    combat: createRoomCombat(seed, 0, weaponKind),
+    weaponKind,
+    combat: createRoomCombat(seed, 0, weaponKind),
     log: '沿着石径进入地牢。角色会自主探索并处理遭遇。',
   };
 }
