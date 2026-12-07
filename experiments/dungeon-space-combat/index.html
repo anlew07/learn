@@ -16,6 +16,8 @@
     .intro{font-size:12px;color:#c4cbbb;margin:0}
     .stage{position:relative;border:1px solid #586a50;border-radius:9px;overflow:hidden;background:#1a281e;box-shadow:0 10px 30px #0005}
     canvas{display:block;width:100%;height:auto;aspect-ratio:320/360;touch-action:pan-y;image-rendering:pixelated}
+    .weapon-select{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;color:#c4cbbb;font-size:12px}
+    select{min-height:40px;border:1px solid #66775e;border-radius:7px;background:#1b2a20;color:#f1eddf;padding:7px;font:inherit}
     .hud{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .panel{border:1px solid #405442;background:#1b2a20;border-radius:7px;padding:9px;min-width:0}
     .panel small{display:block;color:#b6c3b2;font-size:10px;margin-bottom:4px}
@@ -35,7 +37,15 @@
 <body>
 <main>
   <header><div><div class="tag">AUTONOMOUS COMBAT · SLICE 02</div><h1>石径遭遇</h1></div><div class="tag">独立实验 / 无存档</div></header>
-  <p class="intro">不同敌人有不同攻击方式：远程喷吐、近战扑咬与精英范围重击。</p>
+  <p class="intro">三种武器各有攻击距离、伤害和速度；三类敌人也有不同的追击与攻击方式。</p>
+  <section class="weapon-select" aria-label="武器选择">
+    <label for="weapon">出发武器</label>
+    <select id="weapon">
+      <option value="shortblade">旅人短剑 · 均衡近战</option>
+      <option value="spear">巡林长枪 · 长距离突刺</option>
+      <option value="staff">星纹法杖 · 远程法术</option>
+    </select>
+  </section>
   <section class="hud" aria-label="战斗状态">
     <div class="panel"><small>冒险者 · 短剑</small><strong id="player-hp">生命 30 / 30</strong><div class="bar"><i id="player-bar" style="width:100%"></i></div></div>
     <div class="panel"><small id="enemy-role">腐雾虫 · 远程牵制</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
@@ -47,7 +57,7 @@
 </main>
 <script type="module">
   import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, DUNGEON_ROOMS } from './run.js';
-  import { ENEMY_TYPES } from './engine.js';
+  import { ENEMY_TYPES, WEAPON_TYPES } from './engine.js';
 
   const canvas = document.querySelector('#scene');
   const ctx = canvas.getContext('2d');
@@ -58,6 +68,7 @@
     playerBar: document.querySelector('#player-bar'),
     enemyBar: document.querySelector('#enemy-bar'),
     message: document.querySelector('#message'),
+    weapon: document.querySelector('#weapon'),
     start: document.querySelector('#start'),
     pause: document.querySelector('#pause'),
   };
@@ -122,7 +133,8 @@
     }
 
     const player = state.combat.player;
-    ctx.fillStyle = '#e0c17f';
+    const weapon = WEAPON_TYPES[player.weapon];
+    ctx.fillStyle = weapon.color;
     ctx.fillRect(player.x - 7, player.y - 8, 14, 17);
     ctx.fillStyle = '#f3e5bd';
     ctx.fillRect(player.x - 5, player.y - 13, 10, 8);
@@ -147,6 +159,8 @@
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
     ui.message.textContent = state.log;
+    ui.weapon.value = state.weaponKind;
+    ui.weapon.disabled = ['running', 'paused'].includes(state.phase);
     ui.start.disabled = !['ready', 'won', 'lost'].includes(state.phase);
     ui.start.textContent = state.phase === 'ready' ? '开始探索' : '重新开始';
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
@@ -165,7 +179,8 @@
   }
 
   ui.start.addEventListener('click', () => {
-    if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1);
+    if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1, ui.weapon.value);
+    else if (state.phase === 'ready') state = createDungeonRun(state.seed, ui.weapon.value);
     startDungeonRun(state);
     render();
   });
