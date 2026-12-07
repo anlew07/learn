@@ -116,7 +116,7 @@
       ctx.fillStyle = '#251a17';
       ctx.fillRect(enemy.x - 7, enemy.y - 15, 14, 3);
       ctx.fillStyle = '#b8cc78';
-      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / 24, 3);
+      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / enemy.maxHp, 3);
       text(enemyType.name, enemy.x, enemy.y - 23, '#e4dfcf', 9);
     }
 
