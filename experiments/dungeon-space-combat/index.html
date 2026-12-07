@@ -120,9 +120,18 @@
       text('危险区域', enemy.targetX, enemy.targetY - 28, '#e1e99b', 9);
     }
     if (enemy.hp > 0) {
-      ctx.fillStyle = '#78945d';
+      ctx.fillStyle = enemyType.color;
       ctx.beginPath();
-      ctx.arc(enemy.x, enemy.y, 12, 0, Math.PI * 2);
+      if (enemy.kind === 'chaser') {
+        ctx.moveTo(enemy.x, enemy.y - 14);
+        ctx.lineTo(enemy.x + 13, enemy.y + 10);
+        ctx.lineTo(enemy.x - 13, enemy.y + 10);
+        ctx.closePath();
+      } else if (enemy.kind === 'brute') {
+        ctx.rect(enemy.x - 13, enemy.y - 13, 26, 26);
+      } else {
+        ctx.arc(enemy.x, enemy.y, 12, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.fillStyle = '#c1d18a';
       ctx.fillRect(enemy.x - 7, enemy.y - 3, 14, 4);
