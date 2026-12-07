@@ -128,7 +128,8 @@
     text('你', player.x, player.y - 20, '#f6e3ad', 10);
 
     if (state.phase === 'ready') text('等待出发', 160, 186, '#c2d0bb', 13);
-    if (state.phase === 'running' && state.combat.phase === 'won') text('穿过通道…', 160, 186, '#f2d28c', 16);\n    if (state.phase === 'won') text('探索完成', 160, 186, '#f2d28c', 16);
+    if (state.phase === 'running' && state.combat.phase === 'won') text('穿过通道…', 160, 186, '#f2d28c', 16);
+    if (state.phase === 'won') text('探索完成', 160, 186, '#f2d28c', 16);
     if (state.phase === 'lost') text('冒险者倒下', 160, 186, '#e39a85', 16);
     if (state.phase === 'paused') text('已暂停', 160, 186, '#f2d28c', 16);
   }
@@ -159,12 +160,14 @@
   }
 
   ui.start.addEventListener('click', () => {
-    if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1);\n    startDungeonRun(state);
+    if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1);
+    startDungeonRun(state);
     render();
   });
 
   ui.pause.addEventListener('click', () => {
-    if (state.phase === 'paused') resumeDungeonRun(state);\n    else pauseDungeonRun(state);
+    if (state.phase === 'paused') resumeDungeonRun(state);
+    else pauseDungeonRun(state);
     render();
   });
 
