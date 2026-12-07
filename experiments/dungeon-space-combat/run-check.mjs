@@ -8,7 +8,7 @@ import {
   DUNGEON_ROOMS,
 } from './run.js';
 
-function advanceUntil(run, predicate, limit = 12000) {
+function advanceUntil(run, predicate, limit = 18000) {
   for (let step = 0; step < limit && !predicate(run); step += 1) {
     advanceDungeonRun(run, 1 / 60);
   }
@@ -36,6 +36,9 @@ advanceUntil(run, current => current.roomIndex === 1);
 assert.equal(run.combat.phase, 'running', 'the next room starts automatically');
 assert.equal(run.log, `穿过通道，进入${DUNGEON_ROOMS[1].name}。`);
 
+advanceUntil(run, current => current.roomIndex === 2 || current.phase === 'lost');
+assert.equal(run.roomIndex, 2, 'the final room should be the elite encounter');
+assert.equal(run.combat.enemy.kind, 'brute');
 advanceUntil(run, current => ['won', 'lost'].includes(current.phase));
 assert.equal(run.phase, 'won', 'the run ends only after the final room is cleared');
 assert.equal(run.roomIndex, DUNGEON_ROOMS.length - 1);
