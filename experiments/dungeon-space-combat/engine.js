@@ -186,7 +186,7 @@ function tick(state, dt) {
       }
       enemy.windup = Math.max(0, enemy.windup - dt);
       if (enemy.windup === 0) resolveEnemyAttack(state, type);
-    } else if (enemy.cooldown === 0 && currentDistance <= type.reach + 10) {
+    } else if (enemy.cooldown === 0 && currentDistance <= (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach + 10)) {
       enemy.targetX = player.x;
       enemy.targetY = player.y;
       enemy.windup = type.windup;
