@@ -26,7 +26,12 @@
     .bar i{display:block;height:100%;background:#8fc58b;transition:width .12s linear}
     .bar.enemy i{background:#d88770}
     .message{min-height:50px;display:flex;align-items:center;border-left:3px solid #d6b779;background:#1c2920;padding:9px 11px;border-radius:4px;font-size:12px;line-height:1.5;color:#e6e1ce}
-    .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n    .blessing-choice{border:1px solid #a58b5b;background:#252b20;border-radius:8px;padding:10px;display:grid;gap:8px}\n    .blessing-choice[hidden]{display:none}\n    .blessing-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n    .blessing-options button{min-height:66px;text-align:left;background:#34432f}\n    .blessing-options button span{display:block;font-size:11px;font-weight:400;color:#d0d7c8;margin-top:4px}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .blessing-choice{border:1px solid #a58b5b;background:#252b20;border-radius:8px;padding:10px;display:grid;gap:8px}
+    .blessing-choice[hidden]{display:none}
+    .blessing-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .blessing-options button{min-height:66px;text-align:left;background:#34432f}
+    .blessing-options button span{display:block;font-size:11px;font-weight:400;color:#d0d7c8;margin-top:4px}
     button{min-height:46px;border-radius:7px;border:1px solid #66775e;background:#2b3d2d;color:#f1eddf;font:inherit;font-size:13px;font-weight:700;padding:9px;touch-action:manipulation}
     button.primary{background:#e2c487;border-color:#f1d69c;color:#1b261c}
     button:disabled{opacity:.42}
@@ -51,7 +56,8 @@
     <div class="panel"><small id="enemy-role">腐雾虫 · 远程牵制</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
   </section>
   <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角房间，显示冒险者和腐雾虫的位置"></canvas></section>
-  <section class="blessing-choice" id="blessing-choice" hidden><strong>房间清理完成 · 选择一项祝福</strong><div class="blessing-options" id="blessing-options"></div></section>\n  <div class="message" id="message" role="status" aria-live="polite">点击「开始遭遇」。开始前不会推进，暂停后战斗完全停止。</div>
+  <section class="blessing-choice" id="blessing-choice" hidden><strong>房间清理完成 · 选择一项祝福</strong><div class="blessing-options" id="blessing-options"></div></section>
+  <div class="message" id="message" role="status" aria-live="polite">点击「开始遭遇」。开始前不会推进，暂停后战斗完全停止。</div>
   <div class="actions"><button class="primary" id="start">开始遭遇</button><button id="pause" disabled>暂停</button></div>
   <div class="foot">三种敌人拥有不同移动、攻击距离、预警时间和伤害。自动侧闪并非无敌，躲避失败仍会受伤。</div>
 </main>
@@ -71,7 +77,9 @@
     message: document.querySelector('#message'),
     weapon: document.querySelector('#weapon'),
     start: document.querySelector('#start'),
-    pause: document.querySelector('#pause'),\n    blessingChoice: document.querySelector('#blessing-choice'),\n    blessingOptions: document.querySelector('#blessing-options'),
+    pause: document.querySelector('#pause'),
+    blessingChoice: document.querySelector('#blessing-choice'),
+    blessingOptions: document.querySelector('#blessing-options'),
   };
   let state = createDungeonRun();
   let previous = 0;
@@ -164,7 +172,8 @@
     const enemy = state.combat.enemy;
     const enemyMaxHp = enemy.maxHp || 24;
     ui.playerHp.textContent = `生命 ${player.hp} / 30`;
-    const blessingNames = player.blessings.map(id => BLESSING_TYPES[id].name).join('、');\n    ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}${blessingNames ? ` · ${blessingNames}` : ''}`;
+    const blessingNames = player.blessings.map(id => BLESSING_TYPES[id].name).join('、');
+    ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}${blessingNames ? ` · ${blessingNames}` : ''}`;
     ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
     ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
@@ -174,7 +183,22 @@
     ui.weapon.disabled = !['ready', 'won', 'lost'].includes(state.phase);
     ui.start.disabled = !['ready', 'won', 'lost'].includes(state.phase);
     ui.start.textContent = state.phase === 'ready' ? '开始探索' : '重新开始';
-    ui.pause.disabled = !['running', 'paused'].includes(state.phase);\n    ui.blessingChoice.hidden = state.phase !== 'choice';\n    ui.blessingOptions.replaceChildren();\n    if (state.phase === 'choice') {\n      for (const id of state.availableBlessings) {\n        const blessing = BLESSING_TYPES[id];\n        const button = document.createElement('button');\n        const title = document.createElement('strong');\n        const detail = document.createElement('span');\n        title.textContent = blessing.name;\n        detail.textContent = blessing.description;\n        button.append(title, detail);\n        button.addEventListener('click', () => { chooseDungeonBlessing(state, id); render(); });\n        ui.blessingOptions.append(button);\n      }\n    }
+    ui.pause.disabled = !['running', 'paused'].includes(state.phase);
+    ui.blessingChoice.hidden = state.phase !== 'choice';
+    ui.blessingOptions.replaceChildren();
+    if (state.phase === 'choice') {
+      for (const id of state.availableBlessings) {
+        const blessing = BLESSING_TYPES[id];
+        const button = document.createElement('button');
+        const title = document.createElement('strong');
+        const detail = document.createElement('span');
+        title.textContent = blessing.name;
+        detail.textContent = blessing.description;
+        button.append(title, detail);
+        button.addEventListener('click', () => { chooseDungeonBlessing(state, id); render(); });
+        ui.blessingOptions.append(button);
+      }
+    }
     ui.pause.textContent = state.phase === 'paused' ? '继续' : '暂停';
     document.querySelector('.tag:last-child').textContent = `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`;
     document.querySelector('.intro').textContent = DUNGEON_ROOMS[state.roomIndex].description;
