@@ -15,7 +15,12 @@ const ROOM_TRANSITION_SECONDS = 0.85;
 
 function createRoomCombat(seed, roomIndex) {
   const combat = createCombat(seed + roomIndex * 101);
-  combat.enemy.hp = DUNGEON_ROOMS[roomIndex].enemyHp;\n  combat.enemy.maxHp = DUNGEON_ROOMS[roomIndex].enemyHp;\n  if (roomIndex === 1) {\n    combat.enemy.x = 248;\n    combat.enemy.y = 104;\n  }
+  combat.enemy.hp = DUNGEON_ROOMS[roomIndex].enemyHp;
+  combat.enemy.maxHp = DUNGEON_ROOMS[roomIndex].enemyHp;
+  if (roomIndex === 1) {
+    combat.enemy.x = 248;
+    combat.enemy.y = 104;
+  }
   combat.log = `进入${DUNGEON_ROOMS[roomIndex].name}。前方出现了新的威胁。`;
   return combat;
 }
