@@ -11,6 +11,7 @@ import {
   advanceCombat,
   createCombat,
   ENEMY_TYPES,
+  WEAPON_TYPES,
   startCombat,
 } from '../experiments/dungeon-space-combat/engine.js';
 
@@ -104,5 +105,30 @@ describe('enemy combat roles', () => {
     expect(first.player.hp).toBeGreaterThanOrEqual(0);
     expect(first.enemy.hp).toBeGreaterThanOrEqual(0);
     expect(first.enemy.attacks).toBeGreaterThan(0);
+  });
+});
+
+describe('weapon loadouts', () => {
+  it('provides three distinct damage, reach and attack-speed tradeoffs', () => {
+    expect(Object.keys(WEAPON_TYPES)).toEqual(['shortblade', 'spear', 'staff']);
+    expect(WEAPON_TYPES.shortblade.damage).toBeGreaterThan(WEAPON_TYPES.spear.damage);
+    expect(WEAPON_TYPES.spear.reach).toBeGreaterThan(WEAPON_TYPES.shortblade.reach);
+    expect(WEAPON_TYPES.staff.reach).toBeGreaterThan(WEAPON_TYPES.spear.reach);
+    expect(WEAPON_TYPES.staff.interval).toBeLessThan(WEAPON_TYPES.spear.interval);
+  });
+
+  it.each(['shortblade', 'spear', 'staff'])('%s is preserved through all dungeon rooms', weaponKind => {
+    const run = createDungeonRun(53, weaponKind);
+    expect(run.combat.player.weapon).toBe(weaponKind);
+    startDungeonRun(run);
+    for (let step = 0; step < 18000 && run.phase === 'running'; step += 1) {
+      advanceDungeonRun(run, 1 / 60);
+    }
+    expect(run.combat.player.weapon).toBe(weaponKind);
+    expect(run.phase).toMatch(/won|lost/);
+  });
+
+  it('rejects unknown weapons rather than silently falling back', () => {
+    expect(() => createCombat(1, 'spitter', 'unknown')).toThrow('Unknown weapon kind: unknown');
   });
 });
