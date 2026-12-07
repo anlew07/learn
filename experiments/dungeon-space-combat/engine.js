@@ -4,6 +4,7 @@ export const PLAYER = Object.freeze({ maxHp: 30, speed: 76, attack: 6, reach: 46
 export const ENEMY_TYPES = Object.freeze({
   spitter: Object.freeze({
     id: 'spitter',
+    attackMode: 'targeted',
     name: '腐雾虫',
     role: '远程牵制',
     maxHp: 24,
@@ -19,6 +20,7 @@ export const ENEMY_TYPES = Object.freeze({
   }),
   chaser: Object.freeze({
     id: 'chaser',
+    attackMode: 'melee',
     name: '裂牙兽',
     role: '近战追猎',
     maxHp: 28,
@@ -34,6 +36,7 @@ export const ENEMY_TYPES = Object.freeze({
   }),
   brute: Object.freeze({
     id: 'brute',
+    attackMode: 'targeted',
     name: '石甲督军',
     role: '精英范围重击',
     maxHp: 42,
@@ -147,7 +150,9 @@ function dodgeTelegraph(player, enemy, type, dt) {
 function resolveEnemyAttack(state, type) {
   const { player, enemy } = state;
   enemy.attacks += 1;
-  const impactX = type.attackMode === 'melee' ? enemy.x : enemy.targetX;\n  const impactY = type.attackMode === 'melee' ? enemy.y : enemy.targetY;\n  const distance = Math.hypot(player.x - impactX, player.y - impactY);
+  const impactX = type.attackMode === 'melee' ? enemy.x : enemy.targetX;
+  const impactY = type.attackMode === 'melee' ? enemy.y : enemy.targetY;
+  const distance = Math.hypot(player.x - impactX, player.y - impactY);
   if (distance <= type.reach) {
     player.hp = Math.max(0, player.hp - type.attack);
     enemy.hits += 1;
@@ -187,8 +192,8 @@ function tick(state, dt) {
       enemy.windup = Math.max(0, enemy.windup - dt);
       if (enemy.windup === 0) resolveEnemyAttack(state, type);
     } else if (enemy.cooldown === 0 && currentDistance <= (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach + 10)) {
-      enemy.targetX = player.x;
-      enemy.targetY = player.y;
+      enemy.targetX = type.attackMode === 'melee' ? enemy.x : player.x;
+      enemy.targetY = type.attackMode === 'melee' ? enemy.y : player.y;
       enemy.windup = type.windup;
       state.log = `${type.name}开始蓄力！危险范围已经显现。`;
     } else if (enemy.kind === 'spitter') {
