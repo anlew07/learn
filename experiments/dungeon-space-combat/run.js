@@ -8,14 +8,14 @@ import {
 
 export const DUNGEON_ROOMS = Object.freeze([
   Object.freeze({ id: 'stone-path', name: '石径', enemyHp: 24, enemyLabel: '腐雾虫' }),
-  Object.freeze({ id: 'moss-hall', name: '苔痕回廊', enemyHp: 30, enemyLabel: '腐雾虫' }),
+  Object.freeze({ id: 'moss-hall', name: '苔痕回廊', enemyHp: 24, enemyLabel: '腐雾虫' }),
 ]);
 
 const ROOM_TRANSITION_SECONDS = 0.85;
 
 function createRoomCombat(seed, roomIndex) {
   const combat = createCombat(seed + roomIndex * 101);
-  combat.enemy.hp = DUNGEON_ROOMS[roomIndex].enemyHp;\n  combat.enemy.maxHp = DUNGEON_ROOMS[roomIndex].enemyHp;
+  combat.enemy.hp = DUNGEON_ROOMS[roomIndex].enemyHp;\n  combat.enemy.maxHp = DUNGEON_ROOMS[roomIndex].enemyHp;\n  if (roomIndex === 1) {\n    combat.enemy.x = 248;\n    combat.enemy.y = 104;\n  }
   combat.log = `进入${DUNGEON_ROOMS[roomIndex].name}。前方出现了新的威胁。`;
   return combat;
 }
