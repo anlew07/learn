@@ -35,24 +35,24 @@
 <body>
 <main>
   <header><div><div class="tag">AUTONOMOUS COMBAT · SLICE 02</div><h1>石径遭遇</h1></div><div class="tag">独立实验 / 无存档</div></header>
-  <p class="intro">角色自主接近敌人；发现地面预警后，会尝试侧身躲避喷吐。</p>
+  <p class="intro">不同敌人有不同攻击方式：远程喷吐、近战扑咬与精英范围重击。</p>
   <section class="hud" aria-label="战斗状态">
     <div class="panel"><small>冒险者 · 短剑</small><strong id="player-hp">生命 30 / 30</strong><div class="bar"><i id="player-bar" style="width:100%"></i></div></div>
-    <div class="panel"><small>腐雾虫 · 远程敌人</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
+    <div class="panel"><small id="enemy-role">腐雾虫 · 远程牵制</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
   </section>
   <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角房间，显示冒险者和腐雾虫的位置"></canvas></section>
   <div class="message" id="message" role="status" aria-live="polite">点击「开始遭遇」。开始前不会推进，暂停后战斗完全停止。</div>
   <div class="actions"><button class="primary" id="start">开始遭遇</button><button id="pause" disabled>暂停</button></div>
-  <div class="foot">本轮新增远程敌人预警与自动侧闪。角色并非无敌：走位受空间限制，躲避失败仍会受伤。</div>
+  <div class="foot">三种敌人拥有不同移动、攻击距离、预警时间和伤害。自动侧闪并非无敌，躲避失败仍会受伤。</div>
 </main>
 <script type="module">
-  import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, DUNGEON_ROOMS } from './run.js';
+  import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, DUNGEON_ROOMS } from './run.js';\n  import { ENEMY_TYPES } from './engine.js';
 
   const canvas = document.querySelector('#scene');
   const ctx = canvas.getContext('2d');
   const ui = {
     playerHp: document.querySelector('#player-hp'),
-    enemyHp: document.querySelector('#enemy-hp'),
+    enemyHp: document.querySelector('#enemy-hp'),\n    enemyRole: document.querySelector('#enemy-role'),
     playerBar: document.querySelector('#player-bar'),
     enemyBar: document.querySelector('#enemy-bar'),
     message: document.querySelector('#message'),
@@ -99,7 +99,7 @@
       ctx.strokeStyle = '#d3df83';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(enemy.targetX, enemy.targetY, 23, 0, Math.PI * 2);
+      ctx.arc(enemy.targetX, enemy.targetY, enemyType.reach, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       text('危险区域', enemy.targetX, enemy.targetY - 28, '#e1e99b', 9);
@@ -115,7 +115,7 @@
       ctx.fillRect(enemy.x - 7, enemy.y - 15, 14, 3);
       ctx.fillStyle = '#b8cc78';
       ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / 24, 3);
-      text('腐雾虫', enemy.x, enemy.y - 23, '#d8e6a7', 9);
+      text(enemyType.name, enemy.x, enemy.y - 23, '#e4dfcf', 9);
     }
 
     const player = state.combat.player;
@@ -139,7 +139,7 @@
     const enemy = state.combat.enemy;
     const enemyMaxHp = enemy.maxHp || 24;
     ui.playerHp.textContent = `生命 ${player.hp} / 30`;
-    ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
+    ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;\n    ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
     ui.message.textContent = state.log;
@@ -147,7 +147,7 @@
     ui.start.textContent = state.phase === 'ready' ? '开始探索' : '重新开始';
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.pause.textContent = state.phase === 'paused' ? '继续' : '暂停';
-    document.querySelector('.tag:last-child').textContent = `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`;
+    document.querySelector('.tag:last-child').textContent = `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`;\n    document.querySelector('.intro').textContent = DUNGEON_ROOMS[state.roomIndex].description;
     draw();
   }
 
