@@ -18,6 +18,8 @@ function simulateMatchup(weaponKind, enemyKind) {
     damage: combat.player.damage,
     received: combat.enemy.damage,
     dodges: combat.player.dodges,
+    averageDistance: combat.player.distanceTotal / combat.player.distanceSamples,
+    minimumDistance: combat.player.minDistance,
   };
 }
 
@@ -45,5 +47,20 @@ describe('weapon and enemy matchup matrix', () => {
       weapon,
       Object.fromEntries(ENEMIES.map(enemy => [enemy, simulateMatchup(weapon, enemy)])),
     ])));
+  });
+});
+
+describe('weapon spacing behavior', () => {
+  it('uses closer spacing for shortblade, then spear, then staff', () => {
+    const shortblade = simulateMatchup('shortblade', 'chaser');
+    const spear = simulateMatchup('spear', 'chaser');
+    const staff = simulateMatchup('staff', 'chaser');
+
+    expect(WEAPON_TYPES.shortblade.preferredRange).toBe(0);
+    expect(WEAPON_TYPES.spear.preferredRange).toBeGreaterThan(WEAPON_TYPES.shortblade.preferredRange);
+    expect(WEAPON_TYPES.staff.preferredRange).toBeGreaterThan(WEAPON_TYPES.spear.preferredRange);
+    expect(spear.averageDistance).toBeGreaterThan(shortblade.averageDistance);
+    expect(staff.averageDistance).toBeGreaterThan(spear.averageDistance);
+    expect(shortblade.minimumDistance).toBeGreaterThanOrEqual(0);
   });
 });
