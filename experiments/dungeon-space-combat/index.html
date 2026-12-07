@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17221c">
+  <title>石径遭遇 · 自主战斗原型</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#101713;color:#e9e5d7}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#2a3a2d,#101713 68%)}
+    main{width:min(100%,460px);min-height:100vh;min-height:100dvh;margin:auto;padding:12px 14px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+    header{display:flex;align-items:center;justify-content:space-between}
+    h1{font-size:20px;letter-spacing:.08em;margin:0}
+    .tag{font-size:10px;letter-spacing:.12em;color:#b9c7b6}
+    .intro{font-size:12px;color:#c4cbbb;margin:0}
+    .stage{position:relative;border:1px solid #586a50;border-radius:9px;overflow:hidden;background:#1a281e;box-shadow:0 10px 30px #0005}
+    canvas{display:block;width:100%;height:auto;aspect-ratio:320/360;touch-action:pan-y;image-rendering:pixelated}
+    .hud{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .panel{border:1px solid #405442;background:#1b2a20;border-radius:7px;padding:9px;min-width:0}
+    .panel small{display:block;color:#b6c3b2;font-size:10px;margin-bottom:4px}
+    .panel strong{font-size:14px}
+    .bar{height:7px;background:#0e1711;border-radius:5px;overflow:hidden;margin-top:6px}
+    .bar i{display:block;height:100%;background:#8fc58b;transition:width .12s linear}
+    .bar.enemy i{background:#d88770}
+    .message{min-height:50px;display:flex;align-items:center;border-left:3px solid #d6b779;background:#1c2920;padding:9px 11px;border-radius:4px;font-size:12px;line-height:1.5;color:#e6e1ce}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    button{min-height:46px;border-radius:7px;border:1px solid #66775e;background:#2b3d2d;color:#f1eddf;font:inherit;font-size:13px;font-weight:700;padding:9px;touch-action:manipulation}
+    button.primary{background:#e2c487;border-color:#f1d69c;color:#1b261c}
+    button:disabled{opacity:.42}
+    .foot{font-size:10px;line-height:1.5;color:#aab7a7;margin-top:auto}
+    @media(max-height:650px){main{gap:7px;padding-top:8px}.intro{display:none}.message{min-height:40px;padding:6px 9px}}
+  </style>
+</head>
+<body>
+<main>
+  <header><div><div class="tag">AUTONOMOUS COMBAT · SLICE 01</div><h1>石径遭遇</h1></div><div class="tag">独立实验 / 无存档</div></header>
+  <p class="intro">你塑造冒险者，而不是亲自操纵他。观察角色如何接敌、攻击与承受风险。</p>
+  <section class="hud" aria-label="战斗状态">
+    <div class="panel"><small>冒险者 · 短剑</small><strong id="player-hp">生命 30 / 30</strong><div class="bar"><i id="player-bar" style="width:100%"></i></div></div>
+    <div class="panel"><small>追猎兽 · 普通敌人</small><strong id="enemy-hp">生命 20 / 20</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
+  </section>
+  <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角房间，显示冒险者和追猎兽的位置"></canvas></section>
+  <div class="message" id="message" role="status" aria-live="polite">点击「开始遭遇」。开始前不会推进，暂停后战斗完全停止。</div>
+  <div class="actions"><button class="primary" id="start">开始遭遇</button><button id="pause" disabled>暂停</button></div>
+  <div class="foot">当前只验证最基础的一场空间战斗：自动接近、近身攻击、敌人追击与生命反馈。没有摇杆、后台推进、永久成长或正式存档。</div>
+</main>
+<script type="module">
+  import { createCombat, startCombat, pauseCombat, resumeCombat, advanceCombat } from './engine.js';
+
+  const canvas = document.querySelector('#scene');
+  const ctx = canvas.getContext('2d');
+  const ui = {
+    playerHp: document.querySelector('#player-hp'),
+    enemyHp: document.querySelector('#enemy-hp'),
+    playerBar: document.querySelector('#player-bar'),
+    enemyBar: document.querySelector('#enemy-bar'),
+    message: document.querySelector('#message'),
+    start: document.querySelector('#start'),
+    pause: document.querySelector('#pause'),
+  };
+  let state = createCombat();
+  let previous = 0;
+  let frame = 0;
+
+  function text(value, x, y, color = '#eee7d2', size = 11) {
+    ctx.fillStyle = color;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(value, x, y);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, 320, 360);
+    ctx.fillStyle = '#243529';
+    ctx.fillRect(0, 0, 320, 360);
+    ctx.fillStyle = '#2c3b2e';
+    for (let y = 12; y < 360; y += 24) {
+      for (let x = 12; x < 320; x += 24) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+    ctx.strokeStyle = '#71805d';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(12, 12, 296, 336);
+    ctx.strokeStyle = '#3e533f';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(19, 19, 282, 322);
+
+    // Room entrance and a quiet environmental landmark.
+    ctx.fillStyle = '#121c16';
+    ctx.fillRect(136, 12, 48, 7);
+    ctx.fillStyle = '#8e8057';
+    ctx.fillRect(42, 42, 28, 18);
+    text('石灯', 56, 75, '#c9bb8d', 9);
+
+    const enemy = state.enemy;
+    if (enemy.hp > 0) {
+      ctx.fillStyle = '#9b5d4e';
+      ctx.beginPath();
+      ctx.arc(enemy.x, enemy.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d68c76';
+      ctx.fillRect(enemy.x - 7, enemy.y - 3, 14, 4);
+      ctx.fillStyle = '#251a17';
+      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14, 3);
+      ctx.fillStyle = '#d98c79';
+      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / 20, 3);
+      text('追猎兽', enemy.x, enemy.y - 23, '#f0c2a8', 9);
+    }
+
+    const player = state.player;
+    ctx.fillStyle = '#e0c17f';
+    ctx.fillRect(player.x - 7, player.y - 8, 14, 17);
+    ctx.fillStyle = '#f3e5bd';
+    ctx.fillRect(player.x - 5, player.y - 13, 10, 8);
+    ctx.fillStyle = '#6f8d65';
+    ctx.fillRect(player.x - 9, player.y + 8, 18, 4);
+    text('你', player.x, player.y - 20, '#f6e3ad', 10);
+
+    if (state.phase === 'ready') text('等待出发', 160, 186, '#c2d0bb', 13);
+    if (state.phase === 'won') text('遭遇胜利', 160, 186, '#f2d28c', 16);
+    if (state.phase === 'lost') text('冒险者倒下', 160, 186, '#e39a85', 16);
+    if (state.phase === 'paused') text('已暂停', 160, 186, '#f2d28c', 16);
+  }
+
+  function render() {
+    ui.playerHp.textContent = `生命 ${state.player.hp} / 30`;
+    ui.enemyHp.textContent = `生命 ${state.enemy.hp} / 20`;
+    ui.playerBar.style.width = `${state.player.hp / 30 * 100}%`;
+    ui.enemyBar.style.width = `${state.enemy.hp / 20 * 100}%`;
+    ui.message.textContent = state.log;
+    ui.start.disabled = !['ready', 'won', 'lost'].includes(state.phase);
+    ui.start.textContent = state.phase === 'ready' ? '开始遭遇' : '重新开始';
+    ui.pause.disabled = !['running', 'paused'].includes(state.phase);
+    ui.pause.textContent = state.phase === 'paused' ? '继续' : '暂停';
+    draw();
+  }
+
+  function loop(now) {
+    const delta = previous ? Math.min((now - previous) / 1000, 0.1) : 0;
+    previous = now;
+    advanceCombat(state, delta);
+    if (state.phase === 'running') frame += 1;
+    if (frame % 3 === 0) render();
+    requestAnimationFrame(loop);
+  }
+
+  ui.start.addEventListener('click', () => {
+    if (['won', 'lost'].includes(state.phase)) state = createCombat(state.seed + 1);
+    startCombat(state);
+    frame = 0;
+    render();
+  });
+
+  ui.pause.addEventListener('click', () => {
+    if (state.phase === 'paused') resumeCombat(state);
+    else pauseCombat(state);
+    render();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.phase === 'running') pauseCombat(state);
+    previous = 0;
+    render();
+  });
+
+  render();
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>
