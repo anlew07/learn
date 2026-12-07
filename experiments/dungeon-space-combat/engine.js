@@ -1,38 +1,114 @@
 export const ROOM = Object.freeze({ width: 320, height: 360, padding: 24 });
-export const PLAYER = Object.freeze({ maxHp: 30, speed: 76, attack: 6, reach: 46, interval: 0.72 });
-export const CHASER = Object.freeze({ maxHp: 20, speed: 28, attack: 4, reach: 25, interval: 1.05 });
-export const SPITTER = Object.freeze({
-  maxHp: 24,
-  attack: 5,
-  preferredRange: 112,
-  rangeTolerance: 18,
-  windup: 0.78,
-  cooldown: 1.55,
-  blastRadius: 23,
+export const PLAYER = Object.freeze({ maxHp: 30, speed: 76 });
+export const BLESSING_TYPES = Object.freeze({
+  keen_edge: Object.freeze({ id: 'keen_edge', name: '锋刃祝福', description: '每次命中伤害 +1', damage: 1, reach: 0, intervalMultiplier: 1 }),
+  long_stride: Object.freeze({ id: 'long_stride', name: '远征祝福', description: '攻击距离 +14', damage: 0, reach: 14, intervalMultiplier: 1 }),
+  quick_hands: Object.freeze({ id: 'quick_hands', name: '迅捷祝福', description: '攻击间隔缩短 12%', damage: 0, reach: 0, intervalMultiplier: 0.88 }),
+});
+export const WEAPON_TYPES = Object.freeze({
+  shortblade: Object.freeze({
+    id: 'shortblade', name: '旅人短剑', role: '均衡近战',
+    damage: 6, reach: 46, interval: 0.72, color: '#e0c17f',
+  }),
+  spear: Object.freeze({
+    id: 'spear', name: '巡林长枪', role: '长距离突刺',
+    damage: 5, reach: 72, interval: 0.92, color: '#8fb8a0',
+  }),
+  staff: Object.freeze({
+    id: 'staff', name: '星纹法杖', role: '远程法术',
+    damage: 4, reach: 104, interval: 0.78, color: '#9e9bd4',
+  }),
 });
 
-export function createCombat(seed = 1) {
+function getWeaponType(kind) {
+  const weapon = WEAPON_TYPES[kind];
+  if (!weapon) throw new Error(`Unknown weapon kind: ${kind}`);
+  return weapon;
+}
+
+export const ENEMY_TYPES = Object.freeze({
+  spitter: Object.freeze({
+    id: 'spitter',
+    attackMode: 'targeted',
+    name: '腐雾虫',
+    role: '远程牵制',
+    maxHp: 24,
+    speed: 26,
+    attack: 5,
+    interval: 1.55,
+    windup: 0.78,
+    reach: 23,
+    preferredRange: 112,
+    rangeTolerance: 18,
+    dodgeSpeed: 95,
+    color: '#78945d',
+  }),
+  chaser: Object.freeze({
+    id: 'chaser',
+    attackMode: 'melee',
+    name: '裂牙兽',
+    role: '近战追猎',
+    maxHp: 28,
+    speed: 43,
+    attack: 4,
+    interval: 1.15,
+    windup: 0.58,
+    reach: 31,
+    preferredRange: 0,
+    rangeTolerance: 0,
+    dodgeSpeed: 95,
+    color: '#b77a57',
+  }),
+  brute: Object.freeze({
+    id: 'brute',
+    attackMode: 'targeted',
+    name: '石甲督军',
+    role: '精英范围重击',
+    maxHp: 42,
+    speed: 22,
+    attack: 8,
+    interval: 2.0,
+    windup: 0.92,
+    reach: 42,
+    preferredRange: 0,
+    rangeTolerance: 0,
+    dodgeSpeed: 95,
+    color: '#9a83b8',
+  }),
+});
+
+function getEnemyType(kind) {
+  const type = ENEMY_TYPES[kind];
+  if (!type) throw new Error(`Unknown enemy kind: ${kind}`);
+  return type;
+}
+
+export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shortblade', blessings = []) {
+  const type = getEnemyType(enemyKind);
+  const weapon = getWeaponType(weaponKind);
+  for (const id of blessings) if (!BLESSING_TYPES[id]) throw new Error(`Unknown blessing: ${id}`);
   return {
     seed,
     phase: 'ready',
     elapsed: 0,
     player: {
-      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0,
+      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0, weapon: weapon.id, blessings: [...blessings],
       attacks: 0, damage: 0, dodges: 0,
     },
     enemy: {
-      kind: 'spitter', x: 160, y: 92, hp: SPITTER.maxHp,
+      kind: type.id,
+      x: 160, y: 92, hp: type.maxHp, maxHp: type.maxHp,
       cooldown: 0.55, windup: 0, targetX: 160, targetY: 278,
       attacks: 0, damage: 0, hits: 0,
     },
-    log: '你进入了石径房间。腐雾虫正在寻找喷吐角度。',
+    log: `你进入了房间。遭遇：${type.name}（${type.role}）。`,
   };
 }
 
 export function startCombat(state) {
   if (state.phase !== 'ready') return false;
   state.phase = 'running';
-  state.log = '冒险开始：角色将自主接近、攻击并躲避预警。';
+  state.log = '冒险开始：角色会自主接敌、攻击，并尝试躲避预警。';
   return true;
 }
 
@@ -75,78 +151,97 @@ function moveAway(actor, target, speed, dt) {
   actor.y += (dy / distance) * travel;
 }
 
-function dodgeTelegraph(player, enemy, dt) {
-  let dx = enemy.targetX - player.x;
-  let dy = enemy.targetY - player.y;
+function dodgeTelegraph(player, enemy, type, dt) {
+  const dx = enemy.targetX - player.x;
+  const dy = enemy.targetY - player.y;
   let distance = Math.hypot(dx, dy);
-  const blastReach = SPITTER.blastRadius + 8;
-  if (distance > blastReach) return false;
+  if (distance > type.reach + 8) return false;
 
-  // If the marker is centered exactly under the player, sidestep perpendicular
-  // to the enemy-to-player line instead of producing a zero-length movement.
+  let axisX = dx;
+  let axisY = dy;
   if (distance < 0.001) {
-    dx = player.x - enemy.x;
-    dy = player.y - enemy.y;
-    distance = Math.hypot(dx, dy) || 1;
+    axisX = player.x - enemy.x;
+    axisY = player.y - enemy.y;
+    distance = Math.hypot(axisX, axisY) || 1;
   }
 
-  // A deterministic perpendicular sidestep: no RNG, teleporting or perfect immunity.
-  const side = ((Math.floor(player.x + player.y) + enemy.attacks) % 2 === 0) ? 1 : -1;
-  const direction = { x: -dy / distance * side, y: dx / distance * side };
-  const travel = Math.min(PLAYER.speed * 1.25 * dt, 8);
+  const side = (Math.floor(player.x + player.y) + enemy.attacks) % 2 === 0 ? 1 : -1;
+  const direction = { x: (-axisY / distance) * side, y: (axisX / distance) * side };
+  const travel = Math.min(type.dodgeSpeed * dt, 8);
   player.x += direction.x * travel;
   player.y += direction.y * travel;
   clampActor(player);
   return true;
 }
 
+function resolveEnemyAttack(state, type) {
+  const { player, enemy } = state;
+  enemy.attacks += 1;
+  const impactX = type.attackMode === 'melee' ? enemy.x : enemy.targetX;
+  const impactY = type.attackMode === 'melee' ? enemy.y : enemy.targetY;
+  const distance = Math.hypot(player.x - impactX, player.y - impactY);
+  if (distance <= type.reach) {
+    player.hp = Math.max(0, player.hp - type.attack);
+    enemy.hits += 1;
+    enemy.damage += type.attack;
+    state.log = `${type.name}命中！冒险者受到 ${type.attack} 点伤害。`;
+  } else {
+    state.log = `${type.name}的攻击落空，冒险者躲开了危险。`;
+  }
+  enemy.cooldown = type.interval;
+}
+
 function tick(state, dt) {
   const { player, enemy } = state;
+  const type = getEnemyType(enemy.kind);
+  const weapon = getWeaponType(player.weapon);
+  const bonuses = player.blessings.reduce((sum, id) => {
+    const blessing = BLESSING_TYPES[id];
+    sum.damage += blessing.damage;
+    sum.reach += blessing.reach;
+    sum.intervalMultiplier *= blessing.intervalMultiplier;
+    return sum;
+  }, { damage: 0, reach: 0, intervalMultiplier: 1 });
+  const attackDamage = weapon.damage + bonuses.damage;
+  const attackReach = weapon.reach + bonuses.reach;
+  const attackInterval = weapon.interval * bonuses.intervalMultiplier;
   state.elapsed += dt;
   player.cooldown = Math.max(0, player.cooldown - dt);
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);
 
   const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-  if (distance > PLAYER.reach) {
+  if (distance > attackReach) {
     moveToward(player, enemy, PLAYER.speed, dt);
   } else if (player.cooldown === 0) {
-    enemy.hp = Math.max(0, enemy.hp - PLAYER.attack);
-    player.cooldown = PLAYER.interval;
+    enemy.hp = Math.max(0, enemy.hp - attackDamage);
+    player.cooldown = attackInterval;
     player.attacks += 1;
-    player.damage += PLAYER.attack;
-    state.log = '短剑命中腐雾虫。';
+    player.damage += attackDamage;
+    state.log = `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
   }
 
   if (enemy.hp > 0) {
     const currentDistance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
     if (enemy.windup > 0) {
-      if (dodgeTelegraph(player, enemy, dt) && enemy.windup === SPITTER.windup) {
+      if (dodgeTelegraph(player, enemy, type, dt) && enemy.windup === type.windup) {
         player.dodges += 1;
-        state.log = '腐雾虫锁定地面喷吐，角色正在侧身躲避！';
+        state.log = `${type.name}正在蓄力，角色尝试侧身躲避！`;
       }
       enemy.windup = Math.max(0, enemy.windup - dt);
-      if (enemy.windup === 0) {
-        enemy.attacks += 1;
-        const blastDistance = Math.hypot(player.x - enemy.targetX, player.y - enemy.targetY);
-        if (blastDistance <= SPITTER.blastRadius) {
-          player.hp = Math.max(0, player.hp - SPITTER.attack);
-          enemy.hits += 1;
-          enemy.damage += SPITTER.attack;
-          state.log = '腐雾落地爆开，角色受到毒雾伤害。';
-        } else {
-          state.log = '腐雾喷吐落空！角色成功躲开了危险区域。';
-        }
-        enemy.cooldown = SPITTER.cooldown;
+      if (enemy.windup === 0) resolveEnemyAttack(state, type);
+    } else if (enemy.cooldown === 0 && currentDistance <= (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach + 10)) {
+      enemy.targetX = type.attackMode === 'melee' ? enemy.x : player.x;
+      enemy.targetY = type.attackMode === 'melee' ? enemy.y : player.y;
+      enemy.windup = type.windup;
+      state.log = `${type.name}开始蓄力！危险范围已经显现。`;
+    } else if (enemy.kind === 'spitter') {
+      if (currentDistance < type.preferredRange - type.rangeTolerance) {
+        moveAway(enemy, player, 35, dt);
+      } else if (currentDistance > type.preferredRange + type.rangeTolerance) {
+        moveToward(enemy, player, type.speed, dt);
       }
-    } else if (enemy.cooldown === 0) {
-      enemy.targetX = player.x;
-      enemy.targetY = player.y;
-      enemy.windup = SPITTER.windup;
-      state.log = '腐雾虫开始蓄力，地面危险区域已显现！';
-    } else if (currentDistance < SPITTER.preferredRange - SPITTER.rangeTolerance) {
-      moveAway(enemy, player, 35, dt);
-    } else if (currentDistance > SPITTER.preferredRange + SPITTER.rangeTolerance) {
-      moveToward(enemy, player, 26, dt);
+    } else if (currentDistance > type.reach + 10) {
+      moveToward(enemy, player, type.speed, dt);
     }
   }
 
@@ -155,7 +250,7 @@ function tick(state, dt) {
 
   if (enemy.hp === 0) {
     state.phase = 'won';
-    state.log = '腐雾虫已被击败。你成功穿过了第一道危险。';
+    state.log = `${type.name}已被击败。你成功清理了这次遭遇。`;
   } else if (player.hp === 0) {
     state.phase = 'lost';
     state.log = '角色倒下了。此次遭遇失败。';

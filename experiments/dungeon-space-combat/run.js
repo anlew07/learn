@@ -4,34 +4,70 @@ import {
   pauseCombat,
   resumeCombat,
   startCombat,
+  ENEMY_TYPES,
+  BLESSING_TYPES,
 } from './engine.js';
 
 export const DUNGEON_ROOMS = Object.freeze([
-  Object.freeze({ id: 'stone-path', name: '石径', enemyHp: 24, enemyLabel: '腐雾虫' }),
-  Object.freeze({ id: 'moss-hall', name: '苔痕回廊', enemyHp: 24, enemyLabel: '腐雾虫' }),
+  Object.freeze({
+    id: 'stone-path',
+    name: '石径',
+    enemyKind: 'spitter',
+    enemyLabel: ENEMY_TYPES.spitter.name,
+    description: '腐雾虫会拉开距离，锁定地面后喷吐',
+    x: 160,
+    y: 92,
+  }),
+  Object.freeze({
+    id: 'moss-hall',
+    name: '苔痕回廊',
+    enemyKind: 'chaser',
+    enemyLabel: ENEMY_TYPES.chaser.name,
+    description: '裂牙兽会持续追近，并在近身后发动扑咬',
+    x: 248,
+    y: 104,
+  }),
+  Object.freeze({
+    id: 'broken-sanctum',
+    name: '断誓祭厅',
+    enemyKind: 'brute',
+    enemyLabel: ENEMY_TYPES.brute.name,
+    description: '石甲督军会蓄力发动大范围重击',
+    x: 160,
+    y: 92,
+  }),
 ]);
 
-const ROOM_TRANSITION_SECONDS = 0.85;
-
-function createRoomCombat(seed, roomIndex) {
-  const combat = createCombat(seed + roomIndex * 101);
-  combat.enemy.hp = DUNGEON_ROOMS[roomIndex].enemyHp;
-  combat.enemy.maxHp = DUNGEON_ROOMS[roomIndex].enemyHp;
-  if (roomIndex === 1) {
-    combat.enemy.x = 248;
-    combat.enemy.y = 104;
+function offerBlessings(seed, roomIndex) {
+  const choices = Object.keys(BLESSING_TYPES);
+  let value = (seed ^ (roomIndex * 0x9e3779b9)) >>> 0;
+  for (let i = choices.length - 1; i > 0; i -= 1) {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    const j = value % (i + 1);
+    [choices[i], choices[j]] = [choices[j], choices[i]];
   }
-  combat.log = `进入${DUNGEON_ROOMS[roomIndex].name}。前方出现了新的威胁。`;
+  return choices.slice(0, 2);
+}
+
+function createRoomCombat(seed, roomIndex, weaponKind, blessings) {
+  const room = DUNGEON_ROOMS[roomIndex];
+  const combat = createCombat(seed + roomIndex * 101, room.enemyKind, weaponKind, blessings);
+  combat.enemy.x = room.x;
+  combat.enemy.y = room.y;
+  combat.log = `进入${room.name}。遭遇：${room.enemyLabel}。`;
   return combat;
 }
 
-export function createDungeonRun(seed = 1) {
+export function createDungeonRun(seed = 1, weaponKind = 'shortblade') {
   return {
     seed,
     phase: 'ready',
     roomIndex: 0,
     transitionElapsed: 0,
-    combat: createRoomCombat(seed, 0),
+    weaponKind,
+    blessings: [],
+    availableBlessings: [],
+    combat: createRoomCombat(seed, 0, weaponKind, []),
     log: '沿着石径进入地牢。角色会自主探索并处理遭遇。',
   };
 }
@@ -62,10 +98,18 @@ export function resumeDungeonRun(run) {
 
 function enterNextRoom(run) {
   run.roomIndex += 1;
-  run.transitionElapsed = 0;
-  run.combat = createRoomCombat(run.seed, run.roomIndex);
+  run.combat = createRoomCombat(run.seed, run.roomIndex, run.weaponKind, run.blessings);
   startCombat(run.combat);
-  run.log = `穿过通道，进入${DUNGEON_ROOMS[run.roomIndex].name}。`;
+  run.phase = 'running';
+  run.log = `选择生效。进入${DUNGEON_ROOMS[run.roomIndex].name}。`;
+}
+
+export function chooseDungeonBlessing(run, blessingId) {
+  if (run.phase !== 'choice' || !run.availableBlessings.includes(blessingId)) return false;
+  run.blessings.push(blessingId);
+  run.availableBlessings = [];
+  enterNextRoom(run);
+  return true;
 }
 
 export function advanceDungeonRun(run, deltaSeconds) {
@@ -78,15 +122,15 @@ export function advanceDungeonRun(run, deltaSeconds) {
     if (run.combat.phase === 'won' && run.roomIndex === DUNGEON_ROOMS.length - 1) {
       run.phase = 'won';
       run.log = '地牢前段已清理完成。你穿过了全部房间。';
+    } else if (run.combat.phase === 'won') {
+      run.phase = 'choice';
+      run.availableBlessings = offerBlessings(run.seed, run.roomIndex);
+      run.log = '房间已清理。选择一项祝福，再进入下一间房。';
     }
     return true;
   }
 
-  if (run.combat.phase === 'won') {
-    run.transitionElapsed += delta;
-    if (run.transitionElapsed >= ROOM_TRANSITION_SECONDS) enterNextRoom(run);
-    return true;
-  }
+  if (run.combat.phase === 'won') return false;
 
   if (run.combat.phase === 'lost') {
     run.phase = 'lost';

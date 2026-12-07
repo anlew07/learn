@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "balance": "node scripts/balance-report.mjs --seeds=100",
     "balance:check": "node scripts/balance-report.mjs --seeds=100 --assert",
-    "verify": "npm run lint && npm run format:check && npm test && npm run build && npm run balance:check && npm run balance:matrix:check && npm run compare:interventions:check && npm run legacy:balance:check && npm run test:e2e",
+    "verify": "npm run lint && npm run format:check && npm test && npm run build && npm run balance:check && npm run balance:matrix:check && npm run compare:interventions:check && npm run legacy:balance:check && npm run test:e2e && npm run dungeon:matchups",
     "test:e2e": "playwright test",
     "compare:interventions": "node scripts/intervention-compare.mjs --seeds=60",
     "compare:interventions:check": "node scripts/intervention-compare.mjs --seeds=40 --assert",
@@ -31,7 +31,8 @@
     "encounter:level-progression:check": "node scripts/encounter-level-progression-2ag-e.mjs --assert",
     "encounter:level-pressure:check": "node scripts/encounter-level-pressure-2ag-e-b.mjs --assert",
     "encounter:extraction-decision:check": "node scripts/encounter-extraction-decision-2ag-g.mjs --assert",
-    "encounter:mission-economy:check": "node scripts/encounter-mission-economy-2ag-j.mjs --assert"
+    "encounter:mission-economy:check": "node scripts/encounter-mission-economy-2ag-j.mjs --assert",
+    "dungeon:matchups": "node experiments/dungeon-space-combat/matchup-report.mjs"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",
