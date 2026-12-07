@@ -33,7 +33,9 @@ export function simulateMatchup(weaponKind, enemyKind) {
     damageDealt: combat.player.damage,
     hitsTaken: combat.enemy.hits,
     damageTaken: combat.enemy.damage,
-    dodgeAttempts: combat.player.dodges,\n    averageDistance: Number((combat.player.distanceTotal / combat.player.distanceSamples).toFixed(1)),\n    minimumDistance: Number(combat.player.minDistance.toFixed(1)),
+    dodgeAttempts: combat.player.dodges,
+    averageDistance: Number((combat.player.distanceTotal / combat.player.distanceSamples).toFixed(1)),
+    minimumDistance: Number(combat.player.minDistance.toFixed(1)),
   });
 }
 
