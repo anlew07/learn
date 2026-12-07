@@ -46,7 +46,7 @@
   <div class="foot">本轮新增远程敌人预警与自动侧闪。角色并非无敌：走位受空间限制，躲避失败仍会受伤。</div>
 </main>
 <script type="module">
-  import { createCombat, startCombat, pauseCombat, resumeCombat, advanceCombat } from './engine.js';
+  import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, DUNGEON_ROOMS } from './run.js';
 
   const canvas = document.querySelector('#scene');
   const ctx = canvas.getContext('2d');
@@ -59,7 +59,7 @@
     start: document.querySelector('#start'),
     pause: document.querySelector('#pause'),
   };
-  let state = createCombat();
+  let state = createDungeonRun();
   let previous = 0;
 
   function text(value, x, y, color = '#eee7d2', size = 11) {
@@ -93,7 +93,7 @@
     ctx.fillRect(42, 42, 28, 18);
     text('石灯', 56, 75, '#c9bb8d', 9);
 
-    const enemy = state.enemy;
+    const enemy = state.combat.enemy;
     if (enemy.hp > 0 && enemy.windup > 0) {
       ctx.fillStyle = 'rgba(194, 202, 104, 0.22)';
       ctx.strokeStyle = '#d3df83';
@@ -118,7 +118,7 @@
       text('腐雾虫', enemy.x, enemy.y - 23, '#d8e6a7', 9);
     }
 
-    const player = state.player;
+    const player = state.combat.player;
     ctx.fillStyle = '#e0c17f';
     ctx.fillRect(player.x - 7, player.y - 8, 14, 17);
     ctx.fillStyle = '#f3e5bd';
@@ -128,46 +128,51 @@
     text('你', player.x, player.y - 20, '#f6e3ad', 10);
 
     if (state.phase === 'ready') text('等待出发', 160, 186, '#c2d0bb', 13);
-    if (state.phase === 'won') text('遭遇胜利', 160, 186, '#f2d28c', 16);
+    if (state.phase === 'running' && state.combat.phase === 'won') text('穿过通道…', 160, 186, '#f2d28c', 16);
+    if (state.phase === 'won') text('探索完成', 160, 186, '#f2d28c', 16);
     if (state.phase === 'lost') text('冒险者倒下', 160, 186, '#e39a85', 16);
     if (state.phase === 'paused') text('已暂停', 160, 186, '#f2d28c', 16);
   }
 
   function render() {
-    ui.playerHp.textContent = `生命 ${state.player.hp} / 30`;
-    ui.enemyHp.textContent = `生命 ${state.enemy.hp} / 24`;
-    ui.playerBar.style.width = `${state.player.hp / 30 * 100}%`;
-    ui.enemyBar.style.width = `${state.enemy.hp / 24 * 100}%`;
+    const player = state.combat.player;
+    const enemy = state.combat.enemy;
+    const enemyMaxHp = enemy.maxHp || 24;
+    ui.playerHp.textContent = `生命 ${player.hp} / 30`;
+    ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
+    ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
+    ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
     ui.message.textContent = state.log;
     ui.start.disabled = !['ready', 'won', 'lost'].includes(state.phase);
-    ui.start.textContent = state.phase === 'ready' ? '开始遭遇' : '重新开始';
+    ui.start.textContent = state.phase === 'ready' ? '开始探索' : '重新开始';
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.pause.textContent = state.phase === 'paused' ? '继续' : '暂停';
+    document.querySelector('.tag:last-child').textContent = `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`;
     draw();
   }
 
   function loop(now) {
     const delta = previous ? Math.min((now - previous) / 1000, 0.1) : 0;
     previous = now;
-    advanceCombat(state, delta);
+    advanceDungeonRun(state, delta);
     render();
     requestAnimationFrame(loop);
   }
 
   ui.start.addEventListener('click', () => {
-    if (['won', 'lost'].includes(state.phase)) state = createCombat(state.seed + 1);
-    startCombat(state);
+    if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1);
+    startDungeonRun(state);
     render();
   });
 
   ui.pause.addEventListener('click', () => {
-    if (state.phase === 'paused') resumeCombat(state);
-    else pauseCombat(state);
+    if (state.phase === 'paused') resumeDungeonRun(state);
+    else pauseDungeonRun(state);
     render();
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state.phase === 'running') pauseCombat(state);
+    if (document.hidden && state.phase === 'running') pauseDungeonRun(state);
     previous = 0;
     render();
   });
