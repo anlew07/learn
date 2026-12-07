@@ -30,16 +30,21 @@ for (const viewport of [
     await expect(
       page.getByRole("button", { name: /策略|援助|队伍|战术|帮助/ }),
     ).toHaveCount(0);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(viewport.width);
-    await page.getByRole("button", { name: "返回标题", exact: true }).last().tap();
+    const scrollWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(scrollWidth).toBeLessThanOrEqual(viewport.width);
+    await page
+      .getByRole("button", { name: "返回标题", exact: true })
+      .last()
+      .tap();
     await page.getByRole("button", { name: "设置", exact: true }).tap();
     await page.getByRole("button", { name: "恢复默认设置" }).tap();
     await expect(page.getByLabel("大字号")).not.toBeChecked();
     await expect(page.getByLabel("减少动态效果")).not.toBeChecked();
-    expect(
-      await page.evaluate(async () => (await indexedDB.databases()).length),
-    ).toBe(0);
+    const databaseCount = await page.evaluate(
+      async () => (await indexedDB.databases()).length,
+    );
+    expect(databaseCount).toBe(0);
   });
 }
