@@ -289,7 +289,7 @@ const MultiworldEngine = (function () {
     if(w.build.pending.options.indexOf(powerId)<0)return {ok:false,error:"不在本次候选列表"};
     if(w.build.pending.kind==="blessing"){
       var blessings=getWorldBlessings(s,w);
-      if(!blessings||!isValidBlessings(blessings,s.blessingMode)||blessings.length>=BLESSING_LIMIT||blessings.includes(powerId)||!blessingById(powerId))return {ok:false,error:"祝福不可选择"};
+      if(!blessings||!isValidBlessings([...blessings,powerId],s.blessingMode)||blessings.length>=BLESSING_LIMIT)return {ok:false,error:"祝福不可选择"};
       w.flags.blessings=[...blessings,powerId];w.build.count++;w.build.pending=null;
       recordBuildChoice(w,automatic,false);
       log(s,w.id,"获得祝福："+blessingById(powerId).name+"。","major");
