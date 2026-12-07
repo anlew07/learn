@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import Engine from "../src/engine.js";
+import { createSortie } from "../src/systems/sortie-sim.js";
 import { SORTIE } from "../src/config/sortie-data.js";
 import { replaySortieProgress } from "../src/systems/sortie-trace.js";
 import { advanceAutoEncounter, getOwnedAutoEncounterSkills } from "../src/systems/auto-encounter.js";
@@ -44,6 +45,27 @@ function finish(battle, actions, owned = []) {
   return battle;
 }
 describe("3J progression pressure experiment",()=>{
+  it("reproduces the 400-battle paired content matrix at a fixed pressure",()=>{
+    const builds={none:[],pierce:["pierce"],split:["split"],nova:["nova"],barrier:["barrier"],repulse:["repulse"],reversal:["reversal"],twin:["pierce","split"],ice:["nova","frost"],counter:["repulse","reversal"]};
+    const rows=[];
+    for(const [build,blessings] of Object.entries(builds)){
+      let wins=0,hurt=0,hp=0,defeated=0,shards=0,blocks=0;
+      for(let i=0;i<40;i++){
+        const battle=createSortie("3j-content-"+i,45,0,"safe",{combatLevel:3,blessings});
+        battle.schedule=pressureSchedule(45,2.5);
+        finish(battle,[]);
+        wins+=Number(battle.outcome==="won");hurt+=battle.hurt;hp+=battle.hero.hp;
+        defeated+=battle.defeated;shards+=battle.collectedShards;blocks+=battle.barrierBlocks??0;
+        expect(battle.collectedShards+battle.drops.length).toBe(Math.floor(battle.defeated/SORTIE.rewards.defeatedPerShard));
+      }
+      rows.push({build,wins,hurt:hurt/40,hp:hp/40,defeated:defeated/40,shards:shards/40,blocks:blocks/40});
+    }
+    console.log("3J content matrix "+JSON.stringify(rows));
+    expect(rows).toHaveLength(10);
+    expect(rows.find(r=>r.build==="barrier").blocks).toBeGreaterThan(0);
+    expect(rows.find(r=>r.build==="split").defeated).toBeGreaterThan(rows[0].defeated);
+  },120000);
+
   it("compares full natural first-world rescue under the same 12 seeds and two card positions", () => {
     const rows = [];
     try {
