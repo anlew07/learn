@@ -78,7 +78,10 @@ describe('continuous dungeon exploration', () => {
 
 describe('enemy combat roles', () => {
   it('defines distinct health, speed, attack and telegraph profiles', () => {
-    expect(ENEMY_TYPES.spitter.attackMode).toBe('targeted');\n    expect(ENEMY_TYPES.chaser.attackMode).toBe('melee');\n    expect(ENEMY_TYPES.brute.attackMode).toBe('targeted');\n    expect(ENEMY_TYPES.spitter.preferredRange).toBeGreaterThan(ENEMY_TYPES.chaser.reach);
+    expect(ENEMY_TYPES.spitter.attackMode).toBe('targeted');
+    expect(ENEMY_TYPES.chaser.attackMode).toBe('melee');
+    expect(ENEMY_TYPES.brute.attackMode).toBe('targeted');
+    expect(ENEMY_TYPES.spitter.preferredRange).toBeGreaterThan(ENEMY_TYPES.chaser.reach);
     expect(ENEMY_TYPES.chaser.speed).toBeGreaterThan(ENEMY_TYPES.spitter.speed);
     expect(ENEMY_TYPES.brute.attack).toBeGreaterThan(ENEMY_TYPES.chaser.attack);
     expect(ENEMY_TYPES.brute.windup).toBeGreaterThan(ENEMY_TYPES.spitter.windup);
