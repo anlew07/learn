@@ -88,19 +88,23 @@ function moveHero(battle, input) {
 }
 function fire(battle) {
   if (battle.tick < battle.nextShotTick) return;
-  const target = battle.enemies.map((enemy) => ({ enemy, range: distance(battle.hero, enemy) }))
+  const targets = battle.enemies.map((enemy) => ({ enemy, range: distance(battle.hero, enemy) }))
     .filter(({ range }) => range <= SORTIE.weapon.range + (battle.blessingEffects?.range ?? 0))
-    .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)[0];
-  if (!target) return;
-  const dx = (target.enemy.x - battle.hero.x) / Math.max(0.001, target.range);
-  const dy = (target.enemy.y - battle.hero.y) / Math.max(0.001, target.range);
-  battle.shots.push({
-    x: battle.hero.x, y: battle.hero.y,
-    vx: dx * SORTIE.weapon.speed / SORTIE.ticksPerSecond,
-    vy: dy * SORTIE.weapon.speed / SORTIE.ticksPerSecond,
-    ttl: SORTIE.weapon.lifetimeSeconds * SORTIE.ticksPerSecond,
-  });
-  battle.fired++;
+    .sort((a, b) => a.range - b.range || a.enemy.id - b.enemy.id)
+    .slice(0, 1 + (battle.blessingEffects?.extraTargets ?? 0));
+  if (!targets.length) return;
+  for (const target of targets) {
+    const dx = (target.enemy.x - battle.hero.x) / Math.max(0.001, target.range);
+    const dy = (target.enemy.y - battle.hero.y) / Math.max(0.001, target.range);
+    battle.shots.push({
+      x: battle.hero.x, y: battle.hero.y,
+      vx: dx * SORTIE.weapon.speed / SORTIE.ticksPerSecond,
+      vy: dy * SORTIE.weapon.speed / SORTIE.ticksPerSecond,
+      ttl: SORTIE.weapon.lifetimeSeconds * SORTIE.ticksPerSecond,
+      ...(battle.blessingEffects?.pierce ? { remainingHits: 1 + battle.blessingEffects.pierce, hitIds: [] } : {}),
+    });
+    battle.fired++;
+  }
   battle.nextShotTick = battle.tick + Math.round(SORTIE.weapon.cooldownSeconds * (battle.blessingEffects?.cooldown ?? 1) * SORTIE.ticksPerSecond);
 }
 function damageEnemy(battle, enemy, damage) {
@@ -137,6 +141,37 @@ function applyBlessingEffects(battle) {
     battle.enemies=battle.enemies.filter(e=>e.hp>0);
   }
 }
+// These effects share the same fixed tick, damage, drop and collision paths.
+function blessingPulse(battle, kind, center, radius) {
+  battle.blessingPulse = { kind, x: center.x, y: center.y, radius, until: battle.tick + 18 };
+}
+function blessingBurst(battle, kind, center, radius) {
+  const targets = battle.enemies.filter(e => e.hp > 0 && distance(e, center) <= radius);
+  if (!targets.length) return;
+  blessingPulse(battle, kind, center, radius);
+  for (const enemy of targets) damageEnemy(battle, enemy, 1);
+  battle.enemies = battle.enemies.filter(e => e.hp > 0);
+}
+function applyExpandedBlessings(battle) {
+  const effects = battle.blessingEffects;
+  if (!effects) return;
+  if (effects.nova && battle.tick % (6 * SORTIE.ticksPerSecond) === 0) {
+    const target = battle.enemies.filter(e => e.hp > 0 && distance(e, battle.hero) <= 150)
+      .sort((a,b) => distance(a,battle.hero) - distance(b,battle.hero) || a.id-b.id)[0];
+    if (target) blessingBurst(battle, "nova", target, effects.novaRadius);
+  }
+  if (effects.repulse && battle.tick % (4 * SORTIE.ticksPerSecond) === 0) {
+    const targets = battle.enemies.filter(e => e.hp > 0 && distance(e,battle.hero) <= 65);
+    if (targets.length) blessingPulse(battle, "repulse", battle.hero, 65);
+    for (const enemy of targets) {
+      const dx = enemy.x-battle.hero.x, dy = enemy.y-battle.hero.y;
+      const len = Math.hypot(dx,dy);
+      const radius = SORTIE.enemies[enemy.kind].radius;
+      enemy.x = clamp(enemy.x + (len > 0.001 ? dx/len : 1)*35, radius, SORTIE.width-radius);
+      enemy.y = clamp(enemy.y + (len > 0.001 ? dy/len : 0)*35, radius, SORTIE.height-radius);
+    }
+  }
+}
 function applySkillEffects(battle) {
   if (battle.skillReleaseMode === "manual") return;
   if (battle.skillId === "thunder" && battle.tick >= battle.thunderNextTick) {
@@ -164,10 +199,13 @@ function advanceShots(battle) {
   for (const shot of battle.shots) {
     shot.x += shot.vx; shot.y += shot.vy; shot.ttl--;
     const victim = battle.enemies.find((enemy) =>
-      enemy.hp > 0 && distance(shot, enemy) <= SORTIE.enemies[enemy.kind].radius + 3);
+      enemy.hp > 0 && !shot.hitIds?.includes(enemy.id) && distance(shot, enemy) <= SORTIE.enemies[enemy.kind].radius + 3);
     if (victim) {
       damageEnemy(battle, victim, battle.weaponDamage);
-      shot.ttl = 0;
+      if (shot.remainingHits > 1) {
+        shot.remainingHits--;
+        shot.hitIds.push(victim.id);
+      } else shot.ttl = 0;
     }
     if (shot.x < -10 || shot.x > SORTIE.width + 10 || shot.y < -10 || shot.y > SORTIE.height + 10) shot.ttl = 0;
   }
@@ -316,6 +354,7 @@ export function stepSortie(battle, input = { x: 0, y: 0 }) {
   advanceShots(battle);
   applySkillEffects(battle);
   applyBlessingEffects(battle);
+  applyExpandedBlessings(battle);
   collectFragments(battle);
   const projectile = advanceHostileShots(battle);
   const touchingEnemies = battle.enemies.filter((enemy) =>
@@ -323,6 +362,13 @@ export function stepSortie(battle, input = { x: 0, y: 0 }) {
   const bodyContact = touchingEnemies.length > 0;
   if (battle.hero.invulnerable > 0) battle.hero.invulnerable--;
   if (battle.hero.invulnerable === 0 && (bodyContact || projectile.contact)) {
+    if (projectile.contact && battle.blessingEffects?.barrier && battle.tick >= (battle.barrierNextTick ?? 0)) {
+      battle.barrierNextTick = battle.tick + 12 * SORTIE.ticksPerSecond;
+      battle.barrierBlocks = (battle.barrierBlocks ?? 0) + 1;
+      projectile.contact = false;
+      projectile.guardContact = false;
+      blessingPulse(battle, "barrier", battle.hero, 24);
+    }
     let damaged = bodyContact || projectile.contact;
     if (damaged && battle.runeShield > 0) {
       // One rune charge blocks the next damage source, including ranged projectiles.
@@ -341,6 +387,7 @@ export function stepSortie(battle, input = { x: 0, y: 0 }) {
       }
       battle.hero.invulnerable = Math.round(SORTIE.player.hurtSeconds * SORTIE.ticksPerSecond);
       if (battle.hero.hp <= 0) battle.outcome = "lost";
+      else if (battle.blessingEffects?.reversal) blessingBurst(battle, "reversal", battle.hero, battle.blessingEffects.reversalRadius);
     }
   }
   advanceRecoverySite(battle);
