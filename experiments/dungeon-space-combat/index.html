@@ -46,13 +46,15 @@
   <div class="foot">三种敌人拥有不同移动、攻击距离、预警时间和伤害。自动侧闪并非无敌，躲避失败仍会受伤。</div>
 </main>
 <script type="module">
-  import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, DUNGEON_ROOMS } from './run.js';\n  import { ENEMY_TYPES } from './engine.js';
+  import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, DUNGEON_ROOMS } from './run.js';
+  import { ENEMY_TYPES } from './engine.js';
 
   const canvas = document.querySelector('#scene');
   const ctx = canvas.getContext('2d');
   const ui = {
     playerHp: document.querySelector('#player-hp'),
-    enemyHp: document.querySelector('#enemy-hp'),\n    enemyRole: document.querySelector('#enemy-role'),
+    enemyHp: document.querySelector('#enemy-hp'),
+    enemyRole: document.querySelector('#enemy-role'),
     playerBar: document.querySelector('#player-bar'),
     enemyBar: document.querySelector('#enemy-bar'),
     message: document.querySelector('#message'),
@@ -139,7 +141,8 @@
     const enemy = state.combat.enemy;
     const enemyMaxHp = enemy.maxHp || 24;
     ui.playerHp.textContent = `生命 ${player.hp} / 30`;
-    ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;\n    ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}`;
+    ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
+    ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
     ui.message.textContent = state.log;
@@ -147,7 +150,8 @@
     ui.start.textContent = state.phase === 'ready' ? '开始探索' : '重新开始';
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.pause.textContent = state.phase === 'paused' ? '继续' : '暂停';
-    document.querySelector('.tag:last-child').textContent = `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`;\n    document.querySelector('.intro').textContent = DUNGEON_ROOMS[state.roomIndex].description;
+    document.querySelector('.tag:last-child').textContent = `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`;
+    document.querySelector('.intro').textContent = DUNGEON_ROOMS[state.roomIndex].description;
     draw();
   }
 
