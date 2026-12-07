@@ -7,7 +7,7 @@ import { applyTextSize, readTextSize, setTextSize, supportPageHtml } from "./ui/
 applyTextSize();
 import Engine from "./engine.js";
 import { ACTION_MODE } from "./systems/action-opportunities.js";
-import { BLESSING_MODE, blessingById, getWorldBlessings, activeBlessingCombos, nextBlessingCombos } from "./config/blessings.js";
+import { BLESSING_MODE, BLESSING_MODE_V2, isBlessingMode, blessingById, getWorldBlessings, activeBlessingCombos, nextBlessingCombos } from "./config/blessings.js";
 import { ADVENTURE_STEP_MS, createAdventure, selectAdventureOpportunity, consumeAdventureAction, adventureStopReason } from "./systems/autonomous-adventure.js";
 import { SORTIE } from "./config/sortie-data.js";
 import { stepSortie, advanceSortie, chooseSortieSkill, retreatSortie, DURATION_TICKS } from "./systems/sortie-sim.js";
@@ -39,7 +39,8 @@ const app = document.querySelector("#app");
 const TEMPOS = DAY_DURATION_MS;
 const labelStrategies = {growth:"成长优先",clear:"排险优先",rescue:"拯救优先"};
 const isDebug = new URLSearchParams(location.search).has("debug");
-const blessingPreview = new URLSearchParams(location.search).get("blessings") === "1";
+const blessingPreviewVersion = new URLSearchParams(location.search).get("blessings");
+const blessingPreview = ["1","2"].includes(blessingPreviewVersion);
 const actionPreview = blessingPreview || new URLSearchParams(location.search).get("action") === "1";
 const isActionRun = () => run?.actionMode === ACTION_MODE;
 let run = null, profile = {runCount:0,worldsSaved:0,shards:0,legacyUnlocks:[],activeLegacyId:""}, tab = isDebug ? "world" : "scene", tickStarted = performance.now();
@@ -287,7 +288,7 @@ function buildHtml(w){
  if(b.kind==="blessing")return '<section class="panel build-panel" data-blessing-offer><h3>✧ 随机祝福</h3><p class="hint">三选一，本世界持续生效。</p><div class="build-choice">'+b.options.map(id=>{
   const blessing=blessingById(id);
   const combos=nextBlessingCombos(getWorldBlessings(run,w),id);
-  return '<button data-action="build" data-world="'+w.id+'" data-power="'+id+'"><b>'+esc(blessing.name)+'</b><small class="build-counter-hint">'+esc(blessing.detail)+'</small>'+combos.map(c=>'<small class="success-text">联动：'+esc(c.name)+' · '+esc(c.detail)+'</small>').join("")+'</button>';
+  return '<button data-action="build" data-world="'+w.id+'" data-power="'+id+'"><b>'+esc(blessing.name)+(blessing.rarity==='rare'?' · 稀有':'')+'</b><small class="build-counter-hint">'+esc(blessing.detail)+'</small>'+combos.map(c=>'<small class="success-text">联动：'+esc(c.name)+' · '+esc(c.detail)+'</small>').join("")+'</button>';
  }).join("")+'</div></section>';
  const combo=Engine.COMBOS[w.id];
  const owned=w.build.attack.concat(w.build.support).map(item=>item.id);
@@ -1465,8 +1466,8 @@ function confirmNew(mode="full"){
  const waves=document.querySelector("#waves-enabled")?.checked??run?.waves??true;
  dailyActionReceipt=null;
  const actionMode=actionPreview||isActionRun();
- const blessingMode=blessingPreview||run?.blessingMode===BLESSING_MODE;
- run=(blessingMode?Engine.freshBlessingRun:actionMode?Engine.freshActionRun:Engine.fresh)(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
+ const blessingMode=blessingPreviewVersion==="2"?BLESSING_MODE_V2:blessingPreviewVersion==="1"?BLESSING_MODE:run?.blessingMode;
+ run=(blessingMode===BLESSING_MODE_V2?Engine.freshBlessingRunV2:isBlessingMode(blessingMode)?Engine.freshBlessingRun:actionMode?Engine.freshActionRun:Engine.fresh)(seed,profile.runCount+1,waves,profile.activeLegacyId,profile.worldsSaved);
  if(!actionMode)run.autoAdvance=!isDebug;
  run.onboardingFocus=!actionMode&&mode==="focus"&&profile.runCount===0;
  tab=actionMode||!isDebug?"scene":"world";sceneWorldId="lingzai";scenePanel="";
