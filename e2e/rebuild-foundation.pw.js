@@ -14,7 +14,7 @@ for (const viewport of [
     const large = page.locator('[data-setting="largeText"]');
     const motion = page.locator('[data-setting="reducedMotion"]');
     await expect(app).toHaveAttribute("data-screen", "home");
-    await expect(page.locator("h1")).toHaveText("同时穿越");
+    await expect(page.locator("h1")).toHaveText("生存冒险");
     await settings.tap();
     await large.check();
     await motion.check();
