@@ -17,7 +17,7 @@ let settings = readSettings();
 let screen = "home";
 let saveNotice = "";
 
-document.title = "同时穿越 · 基础原型";
+document.title = "生存冒险 · 基础原型";
 document.body.classList.add("rebuild-body");
 app.className = "rebuild-app";
 
@@ -27,8 +27,8 @@ function render() {
   app.dataset.screen = screen;
   const footer = '<footer class="rebuild-footer">基础原型 01 <span>·</span> 玩法尚未确定</footer>';
   if (screen === "home") {
-    app.innerHTML = '<main class="rebuild-home"><div class="rebuild-emblem" aria-hidden="true"><i></i><i></i><i></i></div>' +
-      '<div class="rebuild-title"><p>多世界 · 生存</p><h1>同时穿越</h1><h2>末日模拟器</h2></div>' +
+    app.innerHTML = '<main class="rebuild-home"><div class="rebuild-emblem" aria-hidden="true"><i></i></div>' +
+      '<div class="rebuild-title"><p>ADVENTURE</p><h1>生存冒险</h1><h2>基础原型</h2></div>' +
       '<nav class="rebuild-menu" aria-label="主菜单"><button class="rebuild-primary" data-rebuild="start">开始新局</button>' +
       '<button data-rebuild="settings">设置</button></nav></main>' + footer;
   } else if (screen === "settings") {
@@ -38,7 +38,7 @@ function render() {
       '<button data-rebuild="reset-settings">恢复默认设置</button><p role="status">' + saveNotice + '</p></section></main>' + footer;
   } else {
     app.innerHTML = '<main class="rebuild-page"><header><button data-rebuild="home" aria-label="返回标题">←</button><h1>新局</h1></header>' +
-      '<section class="rebuild-empty"><div class="rebuild-emblem small" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<section class="rebuild-empty"><div class="rebuild-emblem small" aria-hidden="true"><i></i></div>' +
       '<h2>准备出发</h2><p>基础框架已就绪。冒险规则尚未接入。</p><p>这里不会随时间推进，也不会读取旧存档。</p>' +
       '<button data-rebuild="home">返回标题</button></section></main>' + footer;
   }
