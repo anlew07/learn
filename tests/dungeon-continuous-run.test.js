@@ -5,6 +5,7 @@ import {
   pauseDungeonRun,
   resumeDungeonRun,
   startDungeonRun,
+  chooseDungeonBlessing,
   DUNGEON_ROOMS,
 } from '../experiments/dungeon-space-combat/run.js';
 import {
@@ -12,6 +13,7 @@ import {
   createCombat,
   ENEMY_TYPES,
   WEAPON_TYPES,
+  BLESSING_TYPES,
   startCombat,
 } from '../experiments/dungeon-space-combat/engine.js';
 
@@ -23,23 +25,28 @@ function advanceUntil(run, predicate, limit = 18000) {
 }
 
 describe('continuous dungeon exploration', () => {
-  it('automatically enters three distinct encounters and ends after the elite room', () => {
+  it('requires a blessing choice between encounters and ends after the elite room', () => {
     const run = createDungeonRun(17);
     expect(startDungeonRun(run)).toBe(true);
     expect(startDungeonRun(run)).toBe(false);
     expect(run.combat.enemy.kind).toBe('spitter');
 
-    advanceUntil(run, current => current.combat.phase === 'won' || current.phase === 'lost');
+    advanceUntil(run, current => current.phase === 'choice' || current.phase === 'lost');
+    expect(run.phase).toBe('choice');
     expect(run.combat.phase).toBe('won');
-    expect(run.phase).toBe('running');
+    expect(run.availableBlessings).toHaveLength(2);
+    expect(chooseDungeonBlessing(run, 'not-offered')).toBe(false);
 
-    advanceUntil(run, current => current.roomIndex === 1);
-    expect(run.combat.phase).toBe('running');
+    const firstChoice = run.availableBlessings[0];
+    expect(chooseDungeonBlessing(run, firstChoice)).toBe(true);
+    expect(run.blessings).toEqual([firstChoice]);
+    expect(run.combat.player.blessings).toEqual([firstChoice]);
     expect(run.combat.enemy.kind).toBe('chaser');
-    expect(run.log).toBe(`穿过通道，进入${DUNGEON_ROOMS[1].name}。`);
 
-    advanceUntil(run, current => current.roomIndex === 2 || current.phase === 'lost');
-    expect(run.roomIndex).toBe(2);
+    advanceUntil(run, current => current.phase === 'choice' || current.phase === 'lost');
+    expect(run.phase).toBe('choice');
+    expect(run.availableBlessings).toHaveLength(2);
+    chooseDungeonBlessing(run, run.availableBlessings[0]);
     expect(run.combat.enemy.kind).toBe('brute');
 
     advanceUntil(run, current => ['won', 'lost'].includes(current.phase));
@@ -47,22 +54,25 @@ describe('continuous dungeon exploration', () => {
     expect(run.roomIndex).toBe(DUNGEON_ROOMS.length - 1);
   });
 
-  it('freezes combat and corridor transitions while paused', () => {
+  it('freezes combat while paused and waits for an explicit blessing choice', () => {
     const run = createDungeonRun(17);
     startDungeonRun(run);
-    advanceUntil(run, current => current.combat.phase === 'won');
-    advanceDungeonRun(run, 0.1);
-
-    expect(pauseDungeonRun(run)).toBe(true);
     const snapshot = structuredClone(run);
+    expect(pauseDungeonRun(run)).toBe(true);
     for (let i = 0; i < 60; i += 1) advanceDungeonRun(run, 1 / 60);
-    expect(run).toEqual(snapshot);
-
+    expect(run).not.toEqual(snapshot);
+    const paused = structuredClone(run);
+    for (let i = 0; i < 60; i += 1) advanceDungeonRun(run, 1 / 60);
+    expect(run).toEqual(paused);
     expect(resumeDungeonRun(run)).toBe(true);
-    advanceUntil(run, current => current.roomIndex === 1);
-    expect(run.combat.phase).toBe('running');
-  });
 
+    advanceUntil(run, current => current.phase === 'choice');
+    const choiceState = structuredClone(run);
+    for (let i = 0; i < 60; i += 1) advanceDungeonRun(run, 1 / 60);
+    expect(run).toEqual(choiceState);
+    chooseDungeonBlessing(run, run.availableBlessings[0]);
+    expect(run.phase).toBe('running');
+  });
   it('reproduces the same state for the same seed and fixed steps', () => {
     const first = createDungeonRun(31);
     const second = createDungeonRun(31);
@@ -121,8 +131,9 @@ describe('weapon loadouts', () => {
     const run = createDungeonRun(53, weaponKind);
     expect(run.combat.player.weapon).toBe(weaponKind);
     startDungeonRun(run);
-    for (let step = 0; step < 18000 && run.phase === 'running'; step += 1) {
-      advanceDungeonRun(run, 1 / 60);
+    for (let step = 0; step < 54000 && !['won', 'lost'].includes(run.phase); step += 1) {
+      if (run.phase === 'choice') chooseDungeonBlessing(run, run.availableBlessings[0]);
+      else advanceDungeonRun(run, 1 / 60);
     }
     expect(run.combat.player.weapon).toBe(weaponKind);
     expect(run.phase).toMatch(/won|lost/);
@@ -143,7 +154,37 @@ describe('weapon loadouts', () => {
     expect(combat.player.damage).toBe(damage);
   });
 
-  it('rejects unknown weapons rather than silently falling back', () => {
+  it('rejects unknown weapons and blessings', () => {
+    expect(() => createCombat(1, 'spitter', 'shortblade', ['unknown'])).toThrow('Unknown blessing: unknown');
     expect(() => createCombat(1, 'spitter', 'unknown')).toThrow('Unknown weapon kind: unknown');
+  });
+});
+
+describe('inter-room blessings', () => {
+  it('offers two deterministic choices and applies their effects to combat', () => {
+    const first = createDungeonRun(99);
+    const second = createDungeonRun(99);
+    startDungeonRun(first);
+    startDungeonRun(second);
+    advanceUntil(first, run => run.phase === 'choice');
+    advanceUntil(second, run => run.phase === 'choice');
+    expect(first.availableBlessings).toEqual(second.availableBlessings);
+    expect(first.availableBlessings).toHaveLength(2);
+
+    const base = createCombat(1, 'spitter', 'shortblade');
+    const keen = createCombat(1, 'spitter', 'shortblade', ['keen_edge']);
+    const long = createCombat(1, 'spitter', 'shortblade', ['long_stride']);
+    const quick = createCombat(1, 'spitter', 'shortblade', ['quick_hands']);
+    for (const combat of [base, keen, long, quick]) {
+      combat.player.x = combat.enemy.x;
+      combat.player.y = combat.enemy.y + 40;
+      startCombat(combat);
+      advanceCombat(combat, 1 / 60);
+    }
+    expect(keen.player.damage).toBe(base.player.damage + 1);
+    expect(long.player.damage).toBe(base.player.damage);
+    expect(quick.player.damage).toBe(base.player.damage);
+    expect(BLESSING_TYPES.long_stride.reach).toBe(14);
+    expect(BLESSING_TYPES.quick_hands.intervalMultiplier).toBe(0.88);
   });
 });
