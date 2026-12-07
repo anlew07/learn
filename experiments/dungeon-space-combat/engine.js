@@ -113,7 +113,7 @@ function tick(state, dt) {
   if (enemy.hp > 0) {
     const currentDistance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
     if (enemy.windup > 0) {
-      if (dodgeTelegraph(player, enemy, dt)) {
+      if (dodgeTelegraph(player, enemy, dt) && enemy.windup === SPITTER.windup) {
         player.dodges += 1;
         state.log = '腐雾虫锁定地面喷吐，角色正在侧身躲避！';
       }
