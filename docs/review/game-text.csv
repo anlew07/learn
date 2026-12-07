@@ -106,7 +106,7 @@
 "src/engine.js","284","静态/待复核","常规核对","log(s,w.id,""获得战技觉醒机会，可选一项或等待自动构筑。"",""minor"");"
 "src/engine.js","288","静态/待复核","常规核对","if(!w||!w.build.pending||w.status!==""running"")return {ok:false,error:""没有可用的战技选择""};"
 "src/engine.js","289","静态/待复核","常规核对","if(w.build.pending.options.indexOf(powerId)<0)return {ok:false,error:""不在本次候选列表""};"
-"src/engine.js","292","静态/待复核","常规核对","if(!blessings||!isValidBlessings(blessings,s.blessingMode)||blessings.length>=BLESSING_LIMIT||blessings.includes(powerId)||!blessingById(powerId))return {ok:false,error:""祝福不可选择""};"
+"src/engine.js","292","静态/待复核","常规核对","if(!blessings||!isValidBlessings([...blessings,powerId],s.blessingMode)||blessings.length>=BLESSING_LIMIT)return {ok:false,error:""祝福不可选择""};"
 "src/engine.js","295","动态拼接/需复原","常规核对","log(s,w.id,""获得祝福：""+blessingById(powerId).name+""。"",""major"");"
 "src/engine.js","300","静态/待复核","常规核对","if(entry){if(entry.lv>=2)return {ok:false,error:""战技已达到当前上限""};entry.lv++;}"
 "src/engine.js","301","静态/待复核","常规核对","else {if(arr.length>=(p.slot===""attack""?2:1))return {ok:false,error:""战技槽已满""};arr.push({id:p.id,lv:1});}"
