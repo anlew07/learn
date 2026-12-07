@@ -45,6 +45,7 @@ describe('elite brute phase transition', () => {
     startCombat(elite);
     advanceCombat(elite, 1 / 60);
     const firstLog = elite.log;
+    elite.player.cooldown = 0;
     advanceCombat(elite, 1 / 60);
     expect(elite.enemy.enraged).toBe(true);
     expect(elite.log).not.toContain('进入狂怒阶段');
