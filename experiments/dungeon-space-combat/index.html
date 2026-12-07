@@ -96,6 +96,7 @@
     text('石灯', 56, 75, '#c9bb8d', 9);
 
     const enemy = state.combat.enemy;
+    const enemyType = ENEMY_TYPES[enemy.kind];
     if (enemy.hp > 0 && enemy.windup > 0) {
       ctx.fillStyle = 'rgba(194, 202, 104, 0.22)';
       ctx.strokeStyle = '#d3df83';
