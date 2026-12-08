@@ -6,6 +6,7 @@ const viewports = [
   { width: 430, height: 932 },
 ];
 
+// prettier-ignore
 for (const viewport of viewports) {
   test(
     "dungeon session UI fits and starts on " + viewport.width + "x" + viewport.height,
