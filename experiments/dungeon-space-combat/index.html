@@ -41,7 +41,7 @@
     .bar.enemy i{background:linear-gradient(90deg,#a85d51,#e3a079)}
     .message{min-height:42px;display:flex;align-items:center;gap:8px;border:1px solid #3c4e3d;border-left:3px solid #d6b779;background:#1a271f;padding:8px 10px;border-radius:7px;font-size:11px;line-height:1.45;color:#e6e1ce}
     .message:before{content:"✦";color:#e1c17d;font-size:13px;flex:none}
-    .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions[hidden]{display:none}
+    .actions{display:grid;grid-template-columns:1fr;gap:8px}.actions[hidden]{display:none}
     .blessing-choice{border:1px solid #9c875d;background:linear-gradient(145deg,#2a3024,#20281f);border-radius:10px;padding:10px;display:grid;gap:8px;box-shadow:0 8px 24px #0003}
     .blessing-choice[hidden]{display:none}
     .blessing-choice>strong{font-size:13px;color:#f0d49a;line-height:1.35}
@@ -60,7 +60,7 @@
     button:focus-visible,select:focus-visible{outline:3px solid #f0d49a;outline-offset:2px}
     .foot{font-size:10px;line-height:1.5;color:#aab7a7;margin-top:auto}
     main[data-phase="choice"] .stage canvas,main[data-phase="reward"] .stage canvas,main[data-phase="won"] .stage canvas,main[data-phase="lost"] .stage canvas{width:min(100%,calc(22dvh * .8888889));max-height:22dvh}
-    main[data-phase="choice"] .intro,main[data-phase="reward"] .intro{display:none}
+    main[data-phase="choice"] .intro,main[data-phase="reward"] .intro,main[data-phase="choice"] .message,main[data-phase="reward"] .message,main[data-phase="choice"] .foot,main[data-phase="reward"] .foot{display:none}
     main[data-phase="choice"] .stage,main[data-phase="reward"] .stage{border-color:#8c7951}
     @media(max-width:360px){
       main{padding-left:12px;padding-right:12px;gap:7px}
@@ -256,6 +256,8 @@
     ui.weapon.disabled = session.phase === 'active';
     ui.weaponSelect.hidden = session.phase === 'active';
     ui.start.disabled = session.phase === 'active';
+    ui.start.hidden = session.phase === 'active';
+    ui.pause.hidden = session.phase !== 'active';
     setText(ui.start, session.phase === 'ready' ? '开始探索' : session.phase === 'between-runs' ? '开始下一趟' : session.phase === 'complete' ? '开启新会话' : session.phase === 'failed' ? '重新挑战' : '探索中');
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.blessingChoice.hidden = state.phase !== 'choice';

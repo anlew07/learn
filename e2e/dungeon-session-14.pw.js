@@ -49,6 +49,8 @@ for (const viewport of viewports) {
     await page.locator("#weapon").selectOption("staff");
     await tapVisible(page, page.locator("#start"));
     await expect(page.locator("#pause")).toBeEnabled();
+    await expect(page.locator("#pause")).toBeVisible();
+    await expect(page.locator("#start")).toBeHidden();
     await expect(page.locator("#weapon-select")).toBeHidden();
     await expect(page.locator(".hud .panel:first-child small")).toContainText("星纹法杖");
     await tapVisible(page, page.locator("#pause"));
@@ -95,6 +97,8 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
     for (let room = 0; room < 2; room += 1) {
       await page.clock.runFor(12_000);
       await expect(page.locator("#blessing-choice")).toBeVisible();
+      await expect(page.locator("#message")).toBeHidden();
+      await expect(page.locator("#actions")).toBeHidden();
       const compactScene = await page.locator("#scene").boundingBox();
       expect(compactScene.height).toBeLessThan(viewport.height * 0.34);
       const choiceCards = await page.locator("#blessing-options button").all();
@@ -112,6 +116,8 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
     await page.clock.runFor(12_000);
     if (round < 3) {
       await expect(page.locator("#reward-choice")).toBeVisible();
+      await expect(page.locator("#message")).toBeHidden();
+      await expect(page.locator("#actions")).toBeHidden();
       const id = round === 1 ? "armor_break" : "wind_step";
       const choice = page.locator('#reward-options button[data-choice-id="' + id + '"]');
       const original = await choice.elementHandle();
@@ -124,18 +130,24 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       await expect(page.locator("#run-track [data-run-step=\"" + round + "\"]")).toHaveAttribute("data-state", "complete");
       await expect(page.locator("#session-detail")).toContainText("破甲刻印");
       await expect(page.locator("#weapon-select")).toBeVisible();
+      await expect(page.locator("#start")).toBeVisible();
+      await expect(page.locator("#pause")).toBeHidden();
       if (round === 1) {
         await page.locator("#weapon").selectOption("spear");
         await page.clock.runFor(500);
         await expect(page.locator("#weapon")).toHaveValue("spear");
       }
       await tapVisible(page, page.locator("#start"));
+      await expect(page.locator("#start")).toBeHidden();
+      await expect(page.locator("#pause")).toBeVisible();
       await expect(page.locator("#run-track [data-run-step=\"" + (round + 1) + "\"]")).toHaveAttribute("data-state", "active");
       await expect(page.locator(".hud .panel:first-child small")).toContainText("巡林长枪");
       await expect(page.locator(".hud .panel:first-child small")).toContainText("破甲刻印");
     } else {
       await expect(page.locator("#reward-choice")).toBeHidden();
       await expect(page.locator("#session-title")).toContainText("3 趟完成");
+      await expect(page.locator("#start")).toBeVisible();
+      await expect(page.locator("#pause")).toBeHidden();
       await expect(page.locator("#session-detail")).toContainText("三趟冒险完成");
       await expect(page.locator("#session-detail")).toContainText("疾风刻印");
       for (const step of [1, 2, 3]) await expect(page.locator("#run-track [data-run-step=\"" + step + "\"]")).toHaveAttribute("data-state", "complete");
