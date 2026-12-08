@@ -14,6 +14,15 @@ export const BLESSING_COMBOS = Object.freeze({
     bonusEvery: 3,
     bonusDamage: 2,
   }),
+  keen_edge_armor_break: Object.freeze({
+    id: 'keen_edge_armor_break',
+    blessings: Object.freeze(['keen_edge']),
+    awakenings: Object.freeze(['armor_break']),
+    name: '碎甲连斩',
+    description: '每第 3 次命中额外造成 2 点伤害',
+    bonusEvery: 3,
+    bonusDamage: 2,
+  }),
 });
 
 export const ELITE_REWARDS = Object.freeze({
@@ -234,12 +243,15 @@ function tick(state, dt) {
     sum.intervalMultiplier *= reward.intervalMultiplier;
     return sum;
   }, { damage: 0, intervalMultiplier: 1 });
-  const combo = Object.values(BLESSING_COMBOS).find(candidate =>
-    candidate.blessings.every(id => player.blessings.includes(id)),
+  const activeCombos = Object.values(BLESSING_COMBOS).filter(candidate =>
+    candidate.blessings.every(id => player.blessings.includes(id))
+    && (candidate.awakenings ?? []).every(id => player.awakenings.includes(id)),
   );
-  const comboBonus = combo && (player.attacks + 1) % combo.bonusEvery === 0
-    ? combo.bonusDamage
-    : 0;
+  const triggeredCombos = activeCombos.filter(combo =>
+    (player.attacks + 1) % combo.bonusEvery === 0,
+  );
+  const comboBonus = triggeredCombos.reduce((sum, combo) => sum + combo.bonusDamage, 0);
+  const comboNames = triggeredCombos.map(combo => combo.name).join('、');
   const attackDamage = weapon.damage + bonuses.damage + awakeningBonuses.damage + comboBonus;
   const attackReach = weapon.reach + bonuses.reach;
   const attackInterval = weapon.interval * bonuses.intervalMultiplier * awakeningBonuses.intervalMultiplier;
@@ -256,10 +268,10 @@ function tick(state, dt) {
     player.attacks += 1;
     player.damage += attackDamage;
     const attackLog = comboBonus > 0
-      ? `${combo.name}触发！${weapon.name}造成 ${attackDamage} 点伤害。`
+      ? `${comboNames}触发！${weapon.name}造成 ${attackDamage} 点伤害。`
       : `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
     state.log = enteredEnrage
-      ? `石甲督军的护甲崩裂，进入狂怒阶段！攻击更猛烈了。${comboBonus > 0 ? ` ${combo.name}触发！` : ''}`
+      ? `石甲督军的护甲崩裂，进入狂怒阶段！攻击更猛烈了。${comboBonus > 0 ? ` ${comboNames}触发！` : ''}`
       : attackLog;
   } else if (weapon.preferredRange > 0 && distance < weapon.preferredRange) {
     // Long-reach loadouts try to recover their spacing instead of face-tanking.

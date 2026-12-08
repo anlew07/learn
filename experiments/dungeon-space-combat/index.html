@@ -177,8 +177,11 @@
     const enemyMaxHp = enemy.maxHp || 24;
     ui.playerHp.textContent = `生命 ${player.hp} / 30`;
     const blessingNames = player.blessings.map(id => BLESSING_TYPES[id].name).join('、');
-    const activeCombo = Object.values(BLESSING_COMBOS).find(combo => combo.blessings.every(id => player.blessings.includes(id)));
-    const comboName = activeCombo ? ` · ✦${activeCombo.name}` : '';
+    const activeCombos = Object.values(BLESSING_COMBOS).filter(combo =>
+      combo.blessings.every(id => player.blessings.includes(id))
+      && (combo.awakenings ?? []).every(id => player.awakenings.includes(id)),
+    );
+    const comboName = activeCombos.length ? ` · ✦${activeCombos.map(combo => combo.name).join('、')}` : '';
     const rewardNames = player.awakenings.map(id => ELITE_REWARDS[id].name).join('、');
     ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}${blessingNames ? ` · ${blessingNames}` : ''}${comboName}${rewardNames ? ` · ${rewardNames}` : ''}`;
     ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
