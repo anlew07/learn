@@ -1,4 +1,4 @@
-import { createDungeonRun } from './run.js';
+import { createDungeonRun, startDungeonRun } from './run.js';
 
 export const DEFAULT_SESSION_RUN_LIMIT = 3;
 
@@ -24,12 +24,9 @@ export function createDungeonSession(seed = 1, weaponKind = 'shortblade', option
 
 export function startDungeonSession(session) {
   if (session.phase !== 'ready') return false;
-  if (session.run.phase === 'ready') {
-    // The run API owns its own start transition; keep the session as a thin coordinator.
-    session.phase = 'active';
-    return true;
-  }
-  return false;
+  if (!startDungeonRun(session.run)) return false;
+  session.phase = 'active';
+  return true;
 }
 
 export function finishDungeonSessionRun(session) {
@@ -48,6 +45,7 @@ export function beginNextDungeonSessionRun(session, seedOffset = 1) {
     session.weaponKind,
     session.awakenings,
   );
+  startDungeonRun(session.run);
   session.phase = 'active';
   return true;
 }
