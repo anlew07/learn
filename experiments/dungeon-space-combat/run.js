@@ -85,7 +85,7 @@ function recordRoomResult(run) {
     roomName: room.name,
     enemyName: ENEMY_TYPES[combat.enemy.kind].name,
     result: combat.phase,
-    seconds: Number(combat.elapsed.toFixed(1)),
+    seconds: Number(combat.elapsed.toFixed(2)),
     damageDealt: combat.player.damage,
     damageTaken: combat.enemy.damage,
     attacks: combat.player.attacks,

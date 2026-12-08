@@ -44,7 +44,7 @@ describe('dungeon run recap', () => {
     expect(summary.damageTaken).toBe(summary.rooms.reduce((sum, room) => sum + room.damageTaken, 0));
     expect(summary.attacks).toBe(summary.rooms.reduce((sum, room) => sum + room.attacks, 0));
     expect(summary.dodgeAttempts).toBe(summary.rooms.reduce((sum, room) => sum + room.dodgeAttempts, 0));
-    expect(summary.elapsedSeconds).toBeCloseTo(summary.rooms.reduce((sum, room) => sum + room.seconds, 0), 1);
+    expect(summary.elapsedSeconds).toBe(Number(summary.rooms.reduce((sum, room) => sum + room.seconds, 0).toFixed(1)));
     expect(summary.blessings).toEqual(session.run.blessings);
     expect(summary.awakenings).toEqual(session.run.awakenings);
   });

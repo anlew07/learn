@@ -322,7 +322,7 @@
         const detail = document.createElement('span');
         row.className = 'run-recap-room';
         name.textContent = `${room.roomIndex + 1}. ${room.roomName} · ${room.enemyName}`;
-        detail.textContent = `${room.result === 'won' ? '清除' : '失败'} · 输出 ${room.damageDealt} · 承伤 ${room.damageTaken}`;
+        detail.textContent = `${room.result === 'won' ? '清除' : '失败'} · 输出 ${room.damageDealt} · 承伤 ${room.damageTaken} · 余命 ${room.remainingHp}`;
         row.append(name, detail);
         return row;
       }));
