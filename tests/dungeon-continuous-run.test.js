@@ -6,6 +6,7 @@ import {
   resumeDungeonRun,
   startDungeonRun,
   chooseDungeonBlessing,
+  chooseEliteReward,
   DUNGEON_ROOMS,
 } from '../experiments/dungeon-space-combat/run.js';
 import {
@@ -49,7 +50,10 @@ describe('continuous dungeon exploration', () => {
     chooseDungeonBlessing(run, run.availableBlessings[0]);
     expect(run.combat.enemy.kind).toBe('brute');
 
-    advanceUntil(run, current => ['won', 'lost'].includes(current.phase));
+    advanceUntil(run, current => ['reward', 'won', 'lost'].includes(current.phase));
+    expect(run.phase).toBe('reward');
+    expect(run.availableRewards).toHaveLength(2);
+    expect(chooseEliteReward(run, run.availableRewards[0])).toBe(true);
     expect(run.phase).toBe('won');
     expect(run.roomIndex).toBe(DUNGEON_ROOMS.length - 1);
   });
@@ -131,11 +135,12 @@ describe('weapon loadouts', () => {
     const run = createDungeonRun(53, weaponKind);
     expect(run.combat.player.weapon).toBe(weaponKind);
     startDungeonRun(run);
-    for (let step = 0; step < 54000 && !['won', 'lost'].includes(run.phase); step += 1) {
+    for (let step = 0; step < 54000 && !['reward', 'won', 'lost'].includes(run.phase); step += 1) {
       if (run.phase === 'choice') chooseDungeonBlessing(run, run.availableBlessings[0]);
       else advanceDungeonRun(run, 1 / 60);
     }
     expect(run.combat.player.weapon).toBe(weaponKind);
+    if (run.phase === 'reward') chooseEliteReward(run, run.availableRewards[0]);
     expect(run.phase).toMatch(/won|lost/);
   });
 
