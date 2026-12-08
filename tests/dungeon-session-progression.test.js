@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceDungeonSession,
   beginNextDungeonSessionRun,
+  chooseDungeonSessionBlessing,
+  chooseDungeonSessionEliteReward,
+  pauseDungeonSession,
+  resumeDungeonSession,
   createDungeonSession,
   failDungeonSessionRun,
   finishDungeonSessionRun,
@@ -64,4 +69,37 @@ describe('multi-run dungeon session progression', () => {
     expect(finishDungeonSessionRun(session)).toBe(true);
     expect(session.phase).toBe('complete');
   });
+  it('routes room choices and elite reward settlement through the session API', () => {
+    const session = createDungeonSession(33, 'spear', { runLimit: 2 });
+    expect(startDungeonSession(session)).toBe(true);
+    expect(pauseDungeonSession(session)).toBe(true);
+    expect(advanceDungeonSession(session, 0.5)).toBe(false);
+    expect(resumeDungeonSession(session)).toBe(true);
+
+    session.run.phase = 'choice';
+    session.run.availableBlessings = ['keen_edge', 'quick_hands'];
+    expect(chooseDungeonSessionBlessing(session, 'invalid')).toBe(false);
+    expect(chooseDungeonSessionBlessing(session, 'keen_edge')).toBe(true);
+    expect(session.run.phase).toBe('running');
+    expect(session.run.blessings).toEqual(['keen_edge']);
+
+    session.run.phase = 'reward';
+    session.run.availableRewards = ['armor_break', 'wind_step'];
+    expect(chooseDungeonSessionEliteReward(session, 'invalid')).toBe(false);
+    expect(chooseDungeonSessionEliteReward(session, 'armor_break')).toBe(true);
+    expect(session.phase).toBe('between-runs');
+    expect(session.completedRuns).toBe(1);
+    expect(session.awakenings).toEqual(['armor_break']);
+  });
+
+  it('advances real run ticks and automatically records failure in the session', () => {
+    const session = createDungeonSession(81, 'shortblade');
+    expect(startDungeonSession(session)).toBe(true);
+    expect(advanceDungeonSession(session, 1 / 60)).toBe(true);
+    expect(session.run.combat.elapsed).toBeGreaterThan(0);
+    session.run.phase = 'lost';
+    expect(advanceDungeonSession(session, 1 / 60)).toBe(false);
+    expect(session.phase).toBe('failed');
+  });
+
 });
