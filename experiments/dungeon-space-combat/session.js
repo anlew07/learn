@@ -8,6 +8,7 @@ import {
   startDungeonRun,
 } from './run.js';
 import { WEAPON_TYPES } from './engine.js';
+import { summarizeDungeonRun } from './run.js';
 
 export const DEFAULT_SESSION_RUN_LIMIT = 3;
 
@@ -31,6 +32,7 @@ export function createDungeonSession(seed = 1, weaponKind = 'shortblade', option
     awakenings,
     run,
     completedRuns: 0,
+    lastRunSummary: null,
   };
 }
 
@@ -79,6 +81,7 @@ export function resumeDungeonSession(session) {
 export function finishDungeonSessionRun(session) {
   if (session.phase !== 'active' || session.run.phase !== 'won') return false;
   session.awakenings = uniqueRewards([...session.awakenings, ...session.run.awakenings]);
+  session.lastRunSummary = summarizeDungeonRun(session.run);
   session.completedRuns += 1;
   session.phase = session.completedRuns >= session.runLimit ? 'complete' : 'between-runs';
   return true;
@@ -100,6 +103,7 @@ export function beginNextDungeonSessionRun(session, seedOffset = 1) {
 
 export function failDungeonSessionRun(session) {
   if (session.phase !== 'active' || session.run.phase !== 'lost') return false;
+  session.lastRunSummary = summarizeDungeonRun(session.run);
   session.phase = 'failed';
   return true;
 }
