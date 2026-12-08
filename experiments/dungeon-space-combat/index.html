@@ -125,7 +125,7 @@
       ctx.strokeStyle = '#d3df83';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(enemy.targetX, enemy.targetY, enemyType.reach, 0, Math.PI * 2);
+      ctx.arc(enemy.targetX, enemy.targetY, enemyType.impactReach ?? enemyType.reach, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       text('危险区域', enemy.targetX, enemy.targetY - 28, '#e1e99b', 9);
