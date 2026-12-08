@@ -9,6 +9,7 @@ const viewports = [
 
 async function tapVisible(page, locator) {
   await expect(locator).toBeVisible();
+  await locator.scrollIntoViewIfNeeded();
   const rect = await locator.boundingBox();
   const viewport = page.viewportSize();
   expect(rect).not.toBeNull();
@@ -23,6 +24,12 @@ async function tapVisible(page, locator) {
   expect(y).toBeGreaterThan(0);
   expect(x).toBeLessThan(viewport.width);
   expect(y).toBeLessThan(viewport.height);
+  const phase = await page.locator("main").getAttribute("data-phase");
+  if (phase === "choice" || phase === "reward") {
+    const stage = await page.locator(".stage").boundingBox();
+    expect(stage.y).toBeGreaterThanOrEqual(-0.5);
+    expect(stage.y + stage.height).toBeLessThanOrEqual(viewport.height + 0.5);
+  }
   expect(
     await locator.evaluate(
       (element, point) => element.contains(document.elementFromPoint(point.x, point.y)),
