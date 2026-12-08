@@ -236,7 +236,10 @@
   }
 
   ui.weapon.addEventListener('change', () => {
-    if (state.phase === 'ready') state = createDungeonRun(state.seed, ui.weapon.value, state.awakenings);
+    if (['ready', 'won', 'lost'].includes(state.phase)) {
+      const seed = state.phase === 'ready' ? state.seed : state.seed + 1;
+      state = createDungeonRun(seed, ui.weapon.value, state.awakenings);
+    }
     render();
   });
 
