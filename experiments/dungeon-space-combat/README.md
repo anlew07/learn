@@ -201,3 +201,8 @@ npm run dungeon:builds
 ### 会话协调 API 补充
 
 首版 session 只提供创建/开局/结束/下一趟等状态方法，调用方仍需自行推进 run、选择祝福和结算精英奖励，容易出现会话 phase 与 run phase 不同步。本轮补充统一入口：`advanceDungeonSession`、`chooseDungeonSessionBlessing`、`chooseDungeonSessionEliteReward`、`pauseDungeonSession`、`resumeDungeonSession`。冒险失败或胜利时由会话层自动归档状态；精英奖励选择后自动汇总唯一刻印并进入 between-runs/complete。新增测试覆盖暂停冻结、祝福选择、奖励结算、失败自动归档和实际 tick 推进。仍未接 UI 或正式存档。
+### 独立实验页接入会话层
+
+将 `index.html` 从直接调用 `run.js` 改为通过 `session.js` 驱动：顶部展示第几趟/总趟数和已收集刻印；胜利后可进入下一趟，下一趟自动继承刻印；第三趟完成后显示会话完成；失败后可重新挑战并保留本次内存会话的刻印。武器可在出发前和趟间调整。当前仍无刷新持久化。
+
+新增 `e2e/dungeon-session-14.pw.js`，覆盖 320×568、390×844、430×932 的页面布局、选择武器、开始、暂停/继续和浏览器异常检查。所有交互仅作用于独立实验 URL，不触碰正式入口或正式存档。
