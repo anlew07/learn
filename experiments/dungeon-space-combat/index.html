@@ -74,12 +74,15 @@
   <section class="blessing-choice" id="reward-choice" hidden><strong>精英战胜利 · 刻印在下一趟生效</strong><div class="blessing-options" id="reward-options"></div></section>
   <div class="message" id="message" role="status" aria-live="polite">点击「开始探索」。开始前不会推进，暂停后战斗完全停止。</div>
   <div class="actions" id="actions"><button class="primary" id="start">开始探索</button><button id="pause" disabled>暂停</button></div>
-  <div class="foot">三种敌人拥有不同移动、攻击距离、预警时间和伤害。自动侧闪并非无敌，躲避失败仍会受伤。</div>
+  <div class="foot">黄圈提示落点与蓄力进度；金色数字是对敌伤害，红色数字是受到伤害。侧闪不保证成功。</div>
 </main>
 <script type="module">
   import { DUNGEON_ROOMS } from './run.js';
   import { createDungeonSession, startDungeonSession, advanceDungeonSession, chooseDungeonSessionBlessing, chooseDungeonSessionEliteReward, pauseDungeonSession, resumeDungeonSession, beginNextDungeonSessionRun, selectDungeonSessionWeapon } from './session.js';
   import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS } from './engine.js';
+
+  import { createCombatFeedback, observeCombatFeedback } from './combat-feedback.js';
+  import { renderCombatScene } from './combat-scene.js';
 
   const canvas = document.querySelector('#scene');
   const ctx = canvas.getContext('2d');
@@ -107,6 +110,8 @@
   };
   let session = createDungeonSession();
   let state = session.run;
+  const feedback = createCombatFeedback();
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   const STEP = 1 / 60;
   let previous = null;
   let accumulated = 0;
@@ -114,98 +119,6 @@
   function resetClock() {
     previous = null;
     accumulated = 0;
-  }
-
-  function text(value, x, y, color = '#eee7d2', size = 11) {
-    ctx.fillStyle = color;
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillText(value, x, y);
-  }
-
-  function draw() {
-    ctx.clearRect(0, 0, 320, 360);
-    ctx.fillStyle = '#243529';
-    ctx.fillRect(0, 0, 320, 360);
-    ctx.fillStyle = '#2c3b2e';
-    for (let y = 12; y < 360; y += 24) {
-      for (let x = 12; x < 320; x += 24) {
-        ctx.fillRect(x, y, 2, 2);
-      }
-    }
-    ctx.strokeStyle = '#71805d';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(12, 12, 296, 336);
-    ctx.strokeStyle = '#3e533f';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(19, 19, 282, 322);
-
-    // Room entrance and a quiet environmental landmark.
-    ctx.fillStyle = '#121c16';
-    ctx.fillRect(136, 12, 48, 7);
-    ctx.fillStyle = '#8e8057';
-    ctx.fillRect(42, 42, 28, 18);
-    text('石灯', 56, 75, '#c9bb8d', 9);
-
-    const enemy = state.combat.enemy;
-    const enemyType = ENEMY_TYPES[enemy.kind];
-    if (enemy.hp > 0 && enemy.windup > 0) {
-      ctx.fillStyle = 'rgba(194, 202, 104, 0.22)';
-      ctx.strokeStyle = '#d3df83';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(enemy.targetX, enemy.targetY, enemyType.impactReach ?? enemyType.reach, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      if (enemy.lunge) {
-        ctx.save();
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(enemy.x, enemy.y);
-        ctx.lineTo(enemy.targetX, enemy.targetY);
-        ctx.stroke();
-        ctx.restore();
-      }
-      text(enemy.lunge ? '扑击落点' : '危险区域', enemy.targetX, enemy.targetY - 28, '#e1e99b', 9);
-    }
-    if (enemy.hp > 0) {
-      ctx.fillStyle = enemyType.color;
-      ctx.beginPath();
-      if (enemy.kind === 'chaser') {
-        ctx.moveTo(enemy.x, enemy.y - 14);
-        ctx.lineTo(enemy.x + 13, enemy.y + 10);
-        ctx.lineTo(enemy.x - 13, enemy.y + 10);
-        ctx.closePath();
-      } else if (enemy.kind === 'brute') {
-        ctx.rect(enemy.x - 13, enemy.y - 13, 26, 26);
-      } else {
-        ctx.arc(enemy.x, enemy.y, 12, 0, Math.PI * 2);
-      }
-      ctx.fill();
-      ctx.fillStyle = '#c1d18a';
-      ctx.fillRect(enemy.x - 7, enemy.y - 3, 14, 4);
-      ctx.fillStyle = '#251a17';
-      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14, 3);
-      ctx.fillStyle = '#b8cc78';
-      ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / enemy.maxHp, 3);
-      text(enemy.enraged ? `${enemyType.name}·狂怒` : enemyType.name, enemy.x, enemy.y - 23, enemy.enraged ? '#f0a06f' : '#e4dfcf', 9);
-    }
-
-    const player = state.combat.player;
-    const weapon = WEAPON_TYPES[player.weapon];
-    ctx.fillStyle = weapon.color;
-    ctx.fillRect(player.x - 7, player.y - 8, 14, 17);
-    ctx.fillStyle = '#f3e5bd';
-    ctx.fillRect(player.x - 5, player.y - 13, 10, 8);
-    ctx.fillStyle = '#6f8d65';
-    ctx.fillRect(player.x - 9, player.y + 8, 18, 4);
-    text('你', player.x, player.y - 20, '#f6e3ad', 10);
-
-    if (state.phase === 'ready') text('等待出发', 160, 186, '#c2d0bb', 13);
-    if (state.phase === 'reward') text('精英战胜利', 160, 186, '#f2d28c', 16);
-    if (state.phase === 'won') text('探索完成', 160, 186, '#f2d28c', 16);
-    if (state.phase === 'lost') text('冒险者倒下', 160, 186, '#e39a85', 16);
-    if (state.phase === 'paused') text('已暂停', 160, 186, '#f2d28c', 16);
   }
 
   function renderChoices(container, ids, catalog, select) {
@@ -255,7 +168,7 @@
     const player = state.combat.player;
     const enemy = state.combat.enemy;
     const enemyMaxHp = enemy.maxHp || 24;
-    ui.playerHp.textContent = `生命 ${player.hp} / 30`;
+    setText(ui.playerHp, `生命 ${player.hp} / 30`);
     const blessingNames = player.blessings.map(id => BLESSING_TYPES[id].name).join('、');
     const activeCombos = Object.values(BLESSING_COMBOS).filter(combo =>
       combo.blessings.every(id => player.blessings.includes(id))
@@ -264,7 +177,7 @@
     const comboName = activeCombos.length ? ` · ✦${activeCombos.map(combo => combo.name).join('、')}` : '';
     const rewardNames = player.awakenings.map(id => ELITE_REWARDS[id].name).join('、');
     ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}${blessingNames ? ` · ${blessingNames}` : ''}${comboName}${rewardNames ? ` · ${rewardNames}` : ''}`;
-    ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
+    setText(ui.enemyHp, `生命 ${enemy.hp} / ${enemyMaxHp}`);
     ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}${enemy.enraged ? ' · 狂怒' : ''}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
@@ -294,7 +207,8 @@
     setText(ui.pause, state.phase === 'paused' ? '继续' : '暂停');
     setText(ui.roomProgress, `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`);
     setText(document.querySelector('.intro'), DUNGEON_ROOMS[state.roomIndex].description);
-    draw();
+    observeCombatFeedback(feedback, state.combat);
+    renderCombatScene(ctx, state, feedback, motionPreference.matches);
   }
 
   function loop(now) {
@@ -305,6 +219,7 @@
       accumulated += delta;
       while (accumulated + 1e-9 >= STEP && state.phase === 'running' && session.phase === 'active') {
         changed = advanceDungeonSession(session, STEP) || changed;
+        observeCombatFeedback(feedback, state.combat);
         accumulated = Math.max(0, accumulated - STEP);
       }
     }
@@ -349,6 +264,7 @@
     render();
   });
 
+  motionPreference.addEventListener('change', render);
   render();
   requestAnimationFrame(loop);
 </script>
