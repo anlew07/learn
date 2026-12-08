@@ -91,6 +91,8 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
   await expect(page.getByRole("heading", { name: "石径地牢" })).toBeVisible();
   await page.locator("#weapon").selectOption("staff");
   await tapVisible(page, page.locator("#start"));
+  const activeStage = await page.locator(".stage").boundingBox();
+  const activeCanvas = await page.locator("#scene").boundingBox();
 
   for (let round = 1; round <= 3; round += 1) {
     await expect(page.locator("#session-title")).toContainText("第 " + round + " / 3 趟冒险");
@@ -99,8 +101,12 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       await expect(page.locator("#blessing-choice")).toBeVisible();
       await expect(page.locator("#message")).toBeHidden();
       await expect(page.locator("#actions")).toBeHidden();
-      const compactScene = await page.locator("#scene").boundingBox();
-      expect(compactScene.height).toBeLessThan(viewport.height * 0.34);
+      const choiceStage = await page.locator(".stage").boundingBox();
+      const choiceCanvas = await page.locator("#scene").boundingBox();
+      expect(Math.abs(choiceStage.width - activeStage.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(choiceStage.height - activeStage.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(choiceCanvas.width - activeCanvas.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(choiceCanvas.height - activeCanvas.height)).toBeLessThanOrEqual(1);
       const choiceCards = await page.locator("#blessing-options button").all();
       expect(choiceCards).toHaveLength(2);
       for (const card of choiceCards) expect((await card.boundingBox()).height).toBeGreaterThanOrEqual(76);
@@ -116,6 +122,12 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
     await page.clock.runFor(12_000);
     if (round < 3) {
       await expect(page.locator("#reward-choice")).toBeVisible();
+      const rewardStage = await page.locator(".stage").boundingBox();
+      const rewardCanvas = await page.locator("#scene").boundingBox();
+      expect(Math.abs(rewardStage.width - activeStage.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(rewardStage.height - activeStage.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(rewardCanvas.width - activeCanvas.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(rewardCanvas.height - activeCanvas.height)).toBeLessThanOrEqual(1);
       await expect(page.locator("#message")).toBeHidden();
       await expect(page.locator("#actions")).toBeHidden();
       const id = round === 1 ? "armor_break" : "wind_step";
