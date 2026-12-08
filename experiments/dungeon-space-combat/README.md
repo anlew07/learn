@@ -198,3 +198,6 @@ npm run dungeon:builds
 - 冒险失败会结束当前会话，但已获得刻印保留在会话对象中；不写入浏览器存档，不声称跨刷新持久化。
 
 新增 `tests/dungeon-session-progression.test.js` 覆盖三趟成长、奖励去重、重复结算保护、失败保留会话内奖励和状态越序拒绝。该层仅是流程协调器，现有战斗与奖励规则不变，也不接正式入口。
+### 会话协调 API 补充
+
+首版 session 只提供创建/开局/结束/下一趟等状态方法，调用方仍需自行推进 run、选择祝福和结算精英奖励，容易出现会话 phase 与 run phase 不同步。本轮补充统一入口：`advanceDungeonSession`、`chooseDungeonSessionBlessing`、`chooseDungeonSessionEliteReward`、`pauseDungeonSession`、`resumeDungeonSession`。冒险失败或胜利时由会话层自动归档状态；精英奖励选择后自动汇总唯一刻印并进入 between-runs/complete。新增测试覆盖暂停冻结、祝福选择、奖励结算、失败自动归档和实际 tick 推进。仍未接 UI 或正式存档。
