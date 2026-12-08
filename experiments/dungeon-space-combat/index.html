@@ -147,7 +147,7 @@
       ctx.fillRect(enemy.x - 7, enemy.y - 15, 14, 3);
       ctx.fillStyle = '#b8cc78';
       ctx.fillRect(enemy.x - 7, enemy.y - 15, 14 * enemy.hp / enemy.maxHp, 3);
-      text(enemyType.name, enemy.x, enemy.y - 23, '#e4dfcf', 9);
+      text(enemy.enraged ? `${enemyType.name}·狂怒` : enemyType.name, enemy.x, enemy.y - 23, enemy.enraged ? '#f0a06f' : '#e4dfcf', 9);
     }
 
     const player = state.combat.player;
@@ -177,7 +177,7 @@
     const comboName = activeCombo ? ` · ✦${activeCombo.name}` : '';
     ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}${blessingNames ? ` · ${blessingNames}` : ''}${comboName}`;
     ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
-    ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}`;
+    ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}${enemy.enraged ? ' · 狂怒' : ''}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
     ui.message.textContent = state.log;
