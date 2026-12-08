@@ -37,7 +37,7 @@ describe('elite reward progression', () => {
   it('does not offer an awakening a second time once collected', () => {
     const run = createDungeonRun(17, 'shortblade', ['armor_break', 'wind_step']);
     startDungeonRun(run);
-    advanceUntil(run, current => current.phase === 'reward' || current.phase === 'lost');
+    advanceUntil(run, current => ['reward', 'won', 'lost'].includes(current.phase));
     expect(run.phase).toBe('won');
     expect(run.availableRewards).toEqual([]);
     expect(run.awakenings).toEqual(['armor_break', 'wind_step']);
