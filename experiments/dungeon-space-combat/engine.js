@@ -104,6 +104,7 @@ export const ENEMY_TYPES = Object.freeze({
     engageRange: 128,
     impactReach: 54,
     dodgeWindow: 0.45,
+    dodgeSpeed: 130,
     preferredRange: 0,
     rangeTolerance: 0,
     dodgeSpeed: 95,
@@ -135,7 +136,7 @@ export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shor
       kind: type.id,
       enraged: false,
       x: 160, y: 92, hp: type.maxHp, maxHp: type.maxHp,
-      cooldown: 0.55, windup: 0, windupElapsed: 0, targetX: 160, targetY: 278,
+      cooldown: 0.55, windup: 0, windupElapsed: 0, dodgeAttempted: false, targetX: 160, targetY: 278,
       attacks: 0, damage: 0, hits: 0,
     },
     log: `你进入了房间。遭遇：${type.name}（${type.role}）。`,
@@ -202,7 +203,7 @@ function dodgeTelegraph(player, enemy, type, dt) {
     distance = Math.hypot(axisX, axisY) || 1;
   }
 
-  const side = (Math.floor(player.x + player.y) + enemy.attacks) % 2 === 0 ? 1 : -1;
+  const side = enemy.attacks % 2 === 0 ? 1 : -1;
   const direction = { x: (-axisY / distance) * side, y: (axisX / distance) * side };
   const travel = Math.min(type.dodgeSpeed * dt, 8);
   player.x += direction.x * travel;
@@ -289,9 +290,12 @@ function tick(state, dt) {
     const currentDistance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
     if (enemy.windup > 0) {
       const dodgeWindow = type.dodgeWindow ?? type.windup;
-      if (enemy.windupElapsed < dodgeWindow && dodgeTelegraph(player, enemy, type, dt) && enemy.windup === type.windup) {
-        player.dodges += 1;
-        state.log = `${type.name}正在蓄力，角色尝试侧身躲避！`;
+      if (enemy.windupElapsed < dodgeWindow && dodgeTelegraph(player, enemy, type, dt)) {
+        if (!enemy.dodgeAttempted) {
+          player.dodges += 1;
+          enemy.dodgeAttempted = true;
+          state.log = `${type.name}正在蓄力，角色尝试侧身躲避！`;
+        }
       }
       enemy.windupElapsed += dt;
       enemy.windup = Math.max(0, enemy.windup - dt);
@@ -301,6 +305,7 @@ function tick(state, dt) {
       enemy.targetY = type.attackMode === 'melee' ? enemy.y : player.y;
       enemy.windup = type.windup;
       enemy.windupElapsed = 0;
+      enemy.dodgeAttempted = false;
       state.log = `${type.name}开始蓄力！危险范围已经显现。`;
     } else if (enemy.kind === 'spitter') {
       if (currentDistance < type.preferredRange - type.rangeTolerance) {
