@@ -228,6 +228,12 @@ function tick(state, dt) {
     sum.intervalMultiplier *= blessing.intervalMultiplier;
     return sum;
   }, { damage: 0, reach: 0, intervalMultiplier: 1 });
+  const awakeningBonuses = player.awakenings.reduce((sum, id) => {
+    const reward = ELITE_REWARDS[id];
+    sum.damage += reward.damage;
+    sum.intervalMultiplier *= reward.intervalMultiplier;
+    return sum;
+  }, { damage: 0, intervalMultiplier: 1 });
   const combo = Object.values(BLESSING_COMBOS).find(candidate =>
     candidate.blessings.every(id => player.blessings.includes(id)),
   );
