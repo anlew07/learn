@@ -55,6 +55,8 @@ jobs:
         run: npm run sortie:matrix:check
       - name: Report dungeon weapon and enemy matchups
         run: npm run dungeon:matchups
+      - name: Report dungeon weapon, enemy and build matchups
+        run: npm run dungeon:builds
 
   mobile-e2e:
     name: Mobile E2E (shard ${{ matrix.shard }}/4)
