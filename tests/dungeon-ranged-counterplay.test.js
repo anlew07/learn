@@ -23,6 +23,8 @@ describe('elite ranged counterplay', () => {
     const combat = resolve(createCombat(41, 'brute', weapon));
     expect(combat.player.dodges).toBeGreaterThan(0);
     expect(combat.enemy.attacks).toBeGreaterThan(0);
+    expect(combat.enemy.hits).toBeGreaterThan(0);
+    expect(combat.enemy.hits).toBeLessThan(combat.enemy.attacks);
     expect(combat.enemy.damage).toBeGreaterThan(0);
     expect(combat.player.hp).toBeLessThan(30);
   });
