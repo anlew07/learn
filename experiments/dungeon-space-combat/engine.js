@@ -241,7 +241,7 @@ function tick(state, dt) {
       ? `${combo.name}触发！${weapon.name}造成 ${attackDamage} 点伤害。`
       : `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
     state.log = enteredEnrage
-      ? `石甲督军的护甲崩裂，进入狂怒阶段！攻击更猛烈了。${comboBonus > 0 ? ` ${combo.name}同时触发！` : ''}`
+      ? `石甲督军的护甲崩裂，进入狂怒阶段！攻击更猛烈了。${comboBonus > 0 ? ` ${combo.name}触发！` : ''}`
       : attackLog;
   } else if (weapon.preferredRange > 0 && distance < weapon.preferredRange) {
     // Long-reach loadouts try to recover their spacing instead of face-tanking.
