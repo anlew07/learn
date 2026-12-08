@@ -340,7 +340,8 @@ function tick(state, dt) {
 export function advanceCombat(state, deltaSeconds) {
   if (state.phase !== 'running') return false;
   const safeDelta = Math.max(0, Math.min(0.1, Number(deltaSeconds) || 0));
-  const steps = Math.max(1, Math.ceil(safeDelta / (1 / 60)));
+  if (safeDelta === 0) return false;
+  const steps = Math.ceil(safeDelta / (1 / 60));
   const dt = safeDelta / steps;
   for (let i = 0; i < steps && state.phase === 'running'; i += 1) tick(state, dt);
   return true;

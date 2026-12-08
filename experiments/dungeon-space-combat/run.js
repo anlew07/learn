@@ -95,7 +95,7 @@ export function resumeDungeonRun(run) {
   if (run.phase !== 'paused') return false;
   if (run.combat.phase === 'paused') resumeCombat(run.combat);
   run.phase = 'running';
-  run.log = '继续探索。';
+  run.log = run.combat.log;
   return true;
 }
 
@@ -129,9 +129,12 @@ export function advanceDungeonRun(run, deltaSeconds) {
   const delta = Math.max(0, Math.min(0.1, Number(deltaSeconds) || 0));
 
   if (run.combat.phase === 'running') {
-    advanceCombat(run.combat, delta);
+    if (!advanceCombat(run.combat, delta)) return false;
     run.log = run.combat.log;
-    if (run.combat.phase === 'won' && run.roomIndex === DUNGEON_ROOMS.length - 1) {
+    if (run.combat.phase === 'lost') {
+      run.phase = 'lost';
+      run.log = '冒险者倒下了。本次探索结束。';
+    } else if (run.combat.phase === 'won' && run.roomIndex === DUNGEON_ROOMS.length - 1) {
       run.phase = 'reward';
       run.availableRewards = Object.keys(ELITE_REWARDS).filter(id => !run.awakenings.includes(id));
       if (run.availableRewards.length === 0) {
