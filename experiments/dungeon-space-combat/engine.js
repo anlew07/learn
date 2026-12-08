@@ -104,10 +104,9 @@ export const ENEMY_TYPES = Object.freeze({
     engageRange: 128,
     impactReach: 54,
     dodgeWindow: 0.45,
-    dodgeSpeed: 130,
     preferredRange: 0,
     rangeTolerance: 0,
-    dodgeSpeed: 95,
+    dodgeSpeed: 130,
     color: '#9a83b8',
   }),
 });
