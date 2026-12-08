@@ -101,6 +101,9 @@ export const ENEMY_TYPES = Object.freeze({
     interval: 2.0,
     windup: 0.92,
     reach: 42,
+    engageRange: 128,
+    impactReach: 54,
+    dodgeWindow: 0.45,
     preferredRange: 0,
     rangeTolerance: 0,
     dodgeSpeed: 95,
@@ -132,7 +135,7 @@ export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shor
       kind: type.id,
       enraged: false,
       x: 160, y: 92, hp: type.maxHp, maxHp: type.maxHp,
-      cooldown: 0.55, windup: 0, targetX: 160, targetY: 278,
+      cooldown: 0.55, windup: 0, windupElapsed: 0, targetX: 160, targetY: 278,
       attacks: 0, damage: 0, hits: 0,
     },
     log: `你进入了房间。遭遇：${type.name}（${type.role}）。`,
@@ -189,7 +192,7 @@ function dodgeTelegraph(player, enemy, type, dt) {
   const dx = enemy.targetX - player.x;
   const dy = enemy.targetY - player.y;
   let distance = Math.hypot(dx, dy);
-  if (distance > type.reach + 8) return false;
+  if (distance > (type.impactReach ?? type.reach) + 8) return false;
 
   let axisX = dx;
   let axisY = dy;
@@ -214,8 +217,9 @@ function resolveEnemyAttack(state, type) {
   const impactX = type.attackMode === 'melee' ? enemy.x : enemy.targetX;
   const impactY = type.attackMode === 'melee' ? enemy.y : enemy.targetY;
   const distance = Math.hypot(player.x - impactX, player.y - impactY);
+  const impactReach = type.impactReach ?? type.reach;
   const attackDamage = type.attack + (enemy.enraged ? 1 : 0);
-  if (distance <= type.reach) {
+  if (distance <= impactReach) {
     player.hp = Math.max(0, player.hp - attackDamage);
     enemy.hits += 1;
     enemy.damage += attackDamage;
@@ -284,16 +288,19 @@ function tick(state, dt) {
   if (enemy.hp > 0) {
     const currentDistance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
     if (enemy.windup > 0) {
-      if (dodgeTelegraph(player, enemy, type, dt) && enemy.windup === type.windup) {
+      const dodgeWindow = type.dodgeWindow ?? type.windup;
+      if (enemy.windupElapsed < dodgeWindow && dodgeTelegraph(player, enemy, type, dt) && enemy.windup === type.windup) {
         player.dodges += 1;
         state.log = `${type.name}正在蓄力，角色尝试侧身躲避！`;
       }
+      enemy.windupElapsed += dt;
       enemy.windup = Math.max(0, enemy.windup - dt);
       if (enemy.windup === 0) resolveEnemyAttack(state, type);
-    } else if (enemy.cooldown === 0 && currentDistance <= (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach + 10)) {
+    } else if (enemy.cooldown === 0 && currentDistance <= (type.engageRange ?? (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach + 10))) {
       enemy.targetX = type.attackMode === 'melee' ? enemy.x : player.x;
       enemy.targetY = type.attackMode === 'melee' ? enemy.y : player.y;
       enemy.windup = type.windup;
+      enemy.windupElapsed = 0;
       state.log = `${type.name}开始蓄力！危险范围已经显现。`;
     } else if (enemy.kind === 'spitter') {
       if (currentDistance < type.preferredRange - type.rangeTolerance) {
