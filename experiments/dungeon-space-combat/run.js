@@ -6,6 +6,7 @@ import {
   startCombat,
   ENEMY_TYPES,
   BLESSING_TYPES,
+  ELITE_REWARDS,
 } from './engine.js';
 
 export const DUNGEON_ROOMS = Object.freeze([
@@ -49,9 +50,9 @@ function offerBlessings(seed, roomIndex) {
   return choices.slice(0, 2);
 }
 
-function createRoomCombat(seed, roomIndex, weaponKind, blessings) {
+function createRoomCombat(seed, roomIndex, weaponKind, blessings, awakenings) {
   const room = DUNGEON_ROOMS[roomIndex];
-  const combat = createCombat(seed + roomIndex * 101, room.enemyKind, weaponKind, blessings);
+  const combat = createCombat(seed + roomIndex * 101, room.enemyKind, weaponKind, blessings, awakenings);
   combat.enemy.x = room.x;
   combat.enemy.y = room.y;
   combat.log = `进入${room.name}。遭遇：${room.enemyLabel}。`;
@@ -66,8 +67,10 @@ export function createDungeonRun(seed = 1, weaponKind = 'shortblade') {
     transitionElapsed: 0,
     weaponKind,
     blessings: [],
+    awakenings: [],
     availableBlessings: [],
-    combat: createRoomCombat(seed, 0, weaponKind, []),
+    availableRewards: [],
+    combat: createRoomCombat(seed, 0, weaponKind, [], []),
     log: '沿着石径进入地牢。角色会自主探索并处理遭遇。',
   };
 }
@@ -98,7 +101,7 @@ export function resumeDungeonRun(run) {
 
 function enterNextRoom(run) {
   run.roomIndex += 1;
-  run.combat = createRoomCombat(run.seed, run.roomIndex, run.weaponKind, run.blessings);
+  run.combat = createRoomCombat(run.seed, run.roomIndex, run.weaponKind, run.blessings, run.awakenings);
   startCombat(run.combat);
   run.phase = 'running';
   run.log = `选择生效。进入${DUNGEON_ROOMS[run.roomIndex].name}。`;
@@ -112,6 +115,15 @@ export function chooseDungeonBlessing(run, blessingId) {
   return true;
 }
 
+export function chooseEliteReward(run, rewardId) {
+  if (run.phase !== 'reward' || !run.availableRewards.includes(rewardId)) return false;
+  run.awakenings.push(rewardId);
+  run.availableRewards = [];
+  run.phase = 'won';
+  run.log = `精英奖励已获得：${ELITE_REWARDS[rewardId].name}。本次地牢探索完成。`;
+  return true;
+}
+
 export function advanceDungeonRun(run, deltaSeconds) {
   if (run.phase !== 'running') return false;
   const delta = Math.max(0, Math.min(0.1, Number(deltaSeconds) || 0));
@@ -120,8 +132,9 @@ export function advanceDungeonRun(run, deltaSeconds) {
     advanceCombat(run.combat, delta);
     run.log = run.combat.log;
     if (run.combat.phase === 'won' && run.roomIndex === DUNGEON_ROOMS.length - 1) {
-      run.phase = 'won';
-      run.log = '地牢前段已清理完成。你穿过了全部房间。';
+      run.phase = 'reward';
+      run.availableRewards = Object.keys(ELITE_REWARDS);
+      run.log = '石甲督军倒下了。选择一枚精英刻印，完成本次探索。';
     } else if (run.combat.phase === 'won') {
       run.phase = 'choice';
       run.availableBlessings = offerBlessings(run.seed, run.roomIndex);
