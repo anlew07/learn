@@ -59,7 +59,7 @@ function createRoomCombat(seed, roomIndex, weaponKind, blessings, awakenings) {
   return combat;
 }
 
-export function createDungeonRun(seed = 1, weaponKind = 'shortblade') {
+export function createDungeonRun(seed = 1, weaponKind = 'shortblade', startingAwakenings = []) {
   return {
     seed,
     phase: 'ready',
@@ -67,10 +67,10 @@ export function createDungeonRun(seed = 1, weaponKind = 'shortblade') {
     transitionElapsed: 0,
     weaponKind,
     blessings: [],
-    awakenings: [],
+    awakenings: [...startingAwakenings],
     availableBlessings: [],
     availableRewards: [],
-    combat: createRoomCombat(seed, 0, weaponKind, [], []),
+    combat: createRoomCombat(seed, 0, weaponKind, [], startingAwakenings),
     log: '沿着石径进入地牢。角色会自主探索并处理遭遇。',
   };
 }
@@ -133,8 +133,13 @@ export function advanceDungeonRun(run, deltaSeconds) {
     run.log = run.combat.log;
     if (run.combat.phase === 'won' && run.roomIndex === DUNGEON_ROOMS.length - 1) {
       run.phase = 'reward';
-      run.availableRewards = Object.keys(ELITE_REWARDS);
-      run.log = '石甲督军倒下了。选择一枚精英刻印，完成本次探索。';
+      run.availableRewards = Object.keys(ELITE_REWARDS).filter(id => !run.awakenings.includes(id));
+      if (run.availableRewards.length === 0) {
+        run.phase = 'won';
+        run.log = '石甲督军倒下了。所有精英刻印均已收集，本次探索完成。';
+      } else {
+        run.log = '石甲督军倒下了。选择一枚精英刻印，下一次冒险即可生效。';
+      }
     } else if (run.combat.phase === 'won') {
       run.phase = 'choice';
       run.availableBlessings = offerBlessings(run.seed, run.roomIndex);
