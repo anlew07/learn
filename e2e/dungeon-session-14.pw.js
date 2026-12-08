@@ -22,7 +22,7 @@ for (const viewport of viewports) {
     await page.getByRole("button", { name: "暂停" }).click();
     await expect(page.locator("#message")).toContainText("已暂停");
     await page.getByRole("button", { name: "继续" }).click();
-    await expect(page.locator("#message")).toContainText("继续探索");
+    await expect(page.locator("#message")).toContainText("继续冒险");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(pageErrors).toEqual([]);
   });
