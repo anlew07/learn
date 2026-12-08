@@ -24,7 +24,7 @@ export const DUNGEON_ROOMS = Object.freeze([
     name: '苔痕回廊',
     enemyKind: 'chaser',
     enemyLabel: ENEMY_TYPES.chaser.name,
-    description: '裂牙兽会持续追近，并在近身后发动扑咬',
+    description: '裂牙兽会追近扑咬，也会预警后扑向锁定落点',
     x: 248,
     y: 104,
   }),

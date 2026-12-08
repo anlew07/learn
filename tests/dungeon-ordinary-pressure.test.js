@@ -37,7 +37,7 @@ describe('ordinary melee pressure', () => {
     expect(combat.phase).toBe('lost');
   });
 
-  it('makes close-range dodges real while preserving long-range spacing', () => {
+  it('makes close-range dodges real and forces a ranged response to lunges', () => {
     const rows = ordinaryPressureMatrix({ layout: 'fixed' });
     const base = rows.filter(row => row.enemy === 'chaser' && row.blessing === 'none');
     const sword = base.find(row => row.weapon === 'shortblade');
@@ -45,7 +45,10 @@ describe('ordinary melee pressure', () => {
     expect(sword.attacks).toBeGreaterThan(0);
     expect(sword.dodges).toBeGreaterThan(0);
     expect(sword.meleeOutOfRange).toBe(0);
-    expect(staff.minDistance).toBeGreaterThan(sword.minDistance);
+    // A gap-closing enemy may deliberately break the preferred minimum spacing.
+    expect(staff.lunges).toBeGreaterThan(0);
+    expect(staff.dodges).toBeGreaterThan(0);
+    expect(staff.lungeHits).toBeLessThan(staff.lunges);
   });
 
   it('resolves a deterministic position matrix without out-of-range melee windups', () => {
@@ -55,6 +58,8 @@ describe('ordinary melee pressure', () => {
     for (const row of rows) {
       expect(['won', 'lost']).toContain(row.result);
       expect(row.meleeOutOfRange).toBe(0);
+      expect(row.invalidLungeTargets).toBe(0);
+      expect(row.lungeHits).toBeLessThanOrEqual(row.lunges);
       expect(row.hits).toBeLessThanOrEqual(row.attacks);
       expect(row.hp).toBeGreaterThanOrEqual(0);
       expect(row.hp).toBeLessThanOrEqual(30);

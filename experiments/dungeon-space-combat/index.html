@@ -141,7 +141,16 @@
       ctx.arc(enemy.targetX, enemy.targetY, enemyType.impactReach ?? enemyType.reach, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      text('危险区域', enemy.targetX, enemy.targetY - 28, '#e1e99b', 9);
+      if (enemy.lunge) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(enemy.x, enemy.y);
+        ctx.lineTo(enemy.targetX, enemy.targetY);
+        ctx.stroke();
+        ctx.restore();
+      }
+      text(enemy.lunge ? '扑击落点' : '危险区域', enemy.targetX, enemy.targetY - 28, '#e1e99b', 9);
     }
     if (enemy.hp > 0) {
       ctx.fillStyle = enemyType.color;
