@@ -134,8 +134,11 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
     await page.clock.runFor(12_000);
     if (round < 3) {
       await expect(page.locator("#reward-choice")).toBeVisible();
-      await expect(page.locator("#reward-options button[data-choice-id='armor_break'] .choice-preview")).toContainText("伤害");
       await expect(page.locator("#reward-options button[data-choice-id='wind_step'] .choice-preview")).toContainText("间隔");
+      await expect(page.locator("#reward-options button")).toHaveCount(round === 1 ? 2 : 1);
+      if (round === 1) {
+        await expect(page.locator("#reward-options button[data-choice-id='armor_break'] .choice-preview")).toContainText("伤害");
+      }
       const rewardStage = await page.locator(".stage").boundingBox();
       const rewardCanvas = await page.locator("#scene").boundingBox();
       expect(Math.abs(rewardStage.width - activeStage.width)).toBeLessThanOrEqual(1);
