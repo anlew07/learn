@@ -25,6 +25,7 @@ function simulate(room, weapon, blessing, point, implementation) {
   startCombat(combat);
   let windups = 0;
   let meleeOutOfRange = 0;
+  let invalidLungeTargets = 0;
   for (let step = 0; step < MAX_STEPS && combat.phase === 'running'; step += 1) {
     const winding = combat.enemy.windup > 0;
     advanceCombat(combat, STEP);
@@ -35,7 +36,12 @@ function simulate(room, weapon, blessing, point, implementation) {
         combat.player.y - combat.enemy.y,
       );
       const type = ENEMY_TYPES[room.enemyKind];
-      if (type.attackMode === 'melee' && distance > type.reach + 1e-9) meleeOutOfRange += 1;
+      if (combat.enemy.lunge) {
+        const travel = Math.hypot(combat.enemy.targetX - combat.enemy.x, combat.enemy.targetY - combat.enemy.y);
+        if (travel > type.lungeDistance + 1e-9) invalidLungeTargets += 1;
+      } else if (type.attackMode === 'melee' && distance > type.reach + 1e-9) {
+        meleeOutOfRange += 1;
+      }
     }
   }
   if (!['won', 'lost'].includes(combat.phase)) throw new Error('Unresolved ordinary encounter');
@@ -54,6 +60,9 @@ function simulate(room, weapon, blessing, point, implementation) {
     damageTaken: combat.enemy.damage,
     dodges: combat.player.dodges,
     meleeOutOfRange,
+    invalidLungeTargets,
+    lunges: combat.enemy.lunges ?? 0,
+    lungeHits: combat.enemy.lungeHits ?? 0,
     minDistance: combat.player.minDistance,
   };
 }
@@ -85,6 +94,10 @@ export function summarizePressure(rows) {
         attackCases: cases.filter(row => row.attacks > 0).length,
         dodgeCases: cases.filter(row => row.dodges > 0).length,
         outOfRangeWindups: cases.reduce((sum, row) => sum + row.meleeOutOfRange, 0),
+        lungeCases: cases.filter(row => row.lunges > 0).length,
+        lunges: cases.reduce((sum, row) => sum + row.lunges, 0),
+        lungeHits: cases.reduce((sum, row) => sum + row.lungeHits, 0),
+        invalidLungeTargets: cases.reduce((sum, row) => sum + row.invalidLungeTargets, 0),
         minHp: Math.min(...cases.map(row => row.hp)),
       };
     }),

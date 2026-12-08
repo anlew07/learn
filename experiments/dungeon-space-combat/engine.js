@@ -81,6 +81,9 @@ export const ENEMY_TYPES = Object.freeze({
     role: '近战追猎',
     maxHp: 28,
     speed: 43,
+    lungeDistance: 72,
+    lungeMinRange: 55,
+    lungeDuration: 0.18,
     attack: 4,
     interval: 1.15,
     windup: 0.58,
@@ -136,7 +139,7 @@ export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shor
       enraged: false,
       x: 160, y: 92, hp: type.maxHp, maxHp: type.maxHp,
       cooldown: 0.55, windup: 0, windupElapsed: 0, dodgeAttempted: false, dodgeDirection: null, targetX: 160, targetY: 278,
-      attacks: 0, damage: 0, hits: 0,
+      attacks: 0, damage: 0, hits: 0, lunge: null, lunges: 0, lungeHits: 0,
     },
     log: `你进入了房间。遭遇：${type.name}（${type.role}）。`,
   };
@@ -216,6 +219,7 @@ function dodgeTelegraph(player, enemy, type, dt) {
 function resolveEnemyAttack(state, type) {
   const { player, enemy } = state;
   enemy.attacks += 1;
+  if (enemy.lunge) enemy.lunges += 1;
   const impactX = type.attackMode === 'melee' ? enemy.x : enemy.targetX;
   const impactY = type.attackMode === 'melee' ? enemy.y : enemy.targetY;
   const distance = Math.hypot(player.x - impactX, player.y - impactY);
@@ -224,6 +228,7 @@ function resolveEnemyAttack(state, type) {
   if (distance <= impactReach) {
     player.hp = Math.max(0, player.hp - attackDamage);
     enemy.hits += 1;
+    if (enemy.lunge) enemy.lungeHits += 1;
     enemy.damage += attackDamage;
     state.log = `${type.name}命中！冒险者受到 ${attackDamage} 点伤害。`;
   } else {
@@ -231,6 +236,7 @@ function resolveEnemyAttack(state, type) {
   }
   enemy.cooldown = type.interval * (enemy.enraged ? 0.8 : 1);
   enemy.dodgeDirection = null;
+  enemy.lunge = null;
 }
 
 function tick(state, dt) {
@@ -293,6 +299,8 @@ function tick(state, dt) {
     // Melee windup must start within the actual impact radius.
     const engageRange = type.engageRange ?? (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach);
     const approachRange = type.attackMode === 'melee' ? type.reach : type.reach + 10;
+    // Stationary bites and locked, bounded lunges are distinct attacks.
+    const canLunge = type.lungeDistance && currentDistance >= type.lungeMinRange && currentDistance <= type.lungeDistance + type.reach;
     if (enemy.windup > 0) {
       const dodgeWindow = type.dodgeWindow ?? type.windup;
       if (enemy.windupElapsed < dodgeWindow && dodgeTelegraph(player, enemy, type, dt)) {
@@ -304,15 +312,31 @@ function tick(state, dt) {
       }
       enemy.windupElapsed += dt;
       enemy.windup = Math.max(0, enemy.windup - dt);
+      if (enemy.lunge) {
+        // Remain still through the warning, then interpolate to the locked landing point.
+        const progress = Math.max(0, 1 - enemy.windup / type.lungeDuration);
+        enemy.x = enemy.lunge.x + (enemy.targetX - enemy.lunge.x) * progress;
+        enemy.y = enemy.lunge.y + (enemy.targetY - enemy.lunge.y) * progress;
+      }
       if (enemy.windup === 0) resolveEnemyAttack(state, type);
-    } else if (enemy.cooldown === 0 && currentDistance <= engageRange) {
+    } else if (enemy.cooldown === 0 && (currentDistance <= engageRange || canLunge)) {
       enemy.targetX = type.attackMode === 'melee' ? enemy.x : player.x;
       enemy.targetY = type.attackMode === 'melee' ? enemy.y : player.y;
+      if (canLunge) {
+        enemy.lunge = { x: enemy.x, y: enemy.y };
+        const fraction = Math.min(1, type.lungeDistance / currentDistance);
+        const destination = { x: enemy.x + (player.x - enemy.x) * fraction, y: enemy.y + (player.y - enemy.y) * fraction };
+        clampActor(destination);
+        enemy.targetX = destination.x;
+        enemy.targetY = destination.y;
+      }
       enemy.windup = type.windup;
       enemy.windupElapsed = 0;
       enemy.dodgeAttempted = false;
       enemy.dodgeDirection = null;
-      state.log = `${type.name}开始蓄力！危险范围已经显现。`;
+      state.log = enemy.lunge
+        ? `${type.name}锁定落点，准备扑击！`
+        : `${type.name}开始蓄力！危险范围已经显现。`;
     } else if (enemy.kind === 'spitter') {
       if (currentDistance < type.preferredRange - type.rangeTolerance) {
         moveAway(enemy, player, 35, dt);
@@ -332,6 +356,10 @@ function tick(state, dt) {
   player.minDistance = Math.min(player.minDistance, finalDistance);
 
   if (enemy.hp === 0) {
+    if (enemy.lunge) {
+      enemy.lunge = null;
+      enemy.windup = 0;
+    }
     state.phase = 'won';
     state.log = `${type.name}已被击败。你成功清理了这次遭遇。`;
   } else if (player.hp === 0) {
