@@ -54,6 +54,7 @@
     .choice-copy strong{font-size:12px;line-height:1.25;color:#fff0cf;overflow-wrap:anywhere}
     .choice-copy>span{font-size:10px;font-weight:400;color:#d0d7c8;line-height:1.35;overflow-wrap:anywhere}
     .blessing-options button .synergy{grid-column:1/-1;color:#f0d49a;font-size:10px;font-weight:700;line-height:1.35;padding-top:5px;border-top:1px solid #7c754c}
+    .blessing-options button .choice-preview{grid-column:1/-1;color:#e8d9b5;font-size:10px;line-height:1.35;padding-top:4px;border-top:1px solid #59684e;font-variant-numeric:tabular-nums}
     button{min-height:46px;border-radius:8px;border:1px solid #66775e;background:#2b3d2d;color:#f1eddf;font:inherit;font-size:13px;font-weight:700;padding:9px;touch-action:manipulation}
     button.primary{background:linear-gradient(180deg,#efd69f,#d4ae6e);border-color:#f1d69c;color:#1b261c;box-shadow:0 2px 0 #98784c}
     button:disabled{opacity:.42}
@@ -116,7 +117,7 @@
 <script type="module">
   import { DUNGEON_ROOMS } from './run.js';
   import { createDungeonSession, startDungeonSession, advanceDungeonSession, chooseDungeonSessionBlessing, chooseDungeonSessionEliteReward, pauseDungeonSession, resumeDungeonSession, beginNextDungeonSessionRun, selectDungeonSessionWeapon } from './session.js';
-  import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS } from './engine.js';
+  import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS, getCombatBuildStats } from './engine.js';
 
   import { createCombatFeedback, observeCombatFeedback } from './combat-feedback.js';
   import { renderCombatScene } from './combat-scene.js';
@@ -186,6 +187,36 @@
       detail.textContent = entry.description;
       copy.append(kicker, title, detail);
       button.append(icon, copy);
+      const currentPlayer = state.combat.player;
+      const candidatePlayer = {
+        ...currentPlayer,
+        blessings: catalog === BLESSING_TYPES
+          ? [...currentPlayer.blessings, id]
+          : currentPlayer.blessings,
+        awakenings: catalog === ELITE_REWARDS
+          ? [...currentPlayer.awakenings, id]
+          : currentPlayer.awakenings,
+      };
+      const currentStats = getCombatBuildStats(currentPlayer);
+      const nextStats = getCombatBuildStats(candidatePlayer);
+      const changes = [];
+      if (currentStats.damage !== nextStats.damage) {
+        changes.push(`伤害 ${currentStats.damage} → ${nextStats.damage}`);
+      }
+      if (currentStats.interval !== nextStats.interval) {
+        changes.push(`间隔 ${currentStats.interval.toFixed(2)} → ${nextStats.interval.toFixed(2)}秒`);
+      }
+      if (currentStats.reach !== nextStats.reach) {
+        changes.push(`距离 ${currentStats.reach} → ${nextStats.reach}px`);
+      }
+      if (currentStats.nextHitDamage !== nextStats.nextHitDamage
+        && currentStats.damage === nextStats.damage) {
+        changes.push(`下一击 ${currentStats.nextHitDamage} → ${nextStats.nextHitDamage}`);
+      }
+      const preview = document.createElement('span');
+      preview.className = 'choice-preview';
+      preview.textContent = changes.length ? `选择后 · ${changes.join(' · ')}` : '选择后 · 攻击面板不变';
+      button.append(preview);
       if (catalog === BLESSING_TYPES) {
         const player = state.combat.player;
         const nextBlessings = [...player.blessings, id];
