@@ -270,10 +270,10 @@ function tick(state, dt) {
       if (currentDistance < type.preferredRange - type.rangeTolerance) {
         moveAway(enemy, player, 35, dt);
       } else if (currentDistance > type.preferredRange + type.rangeTolerance) {
-        moveToward(enemy, player, type.speed * (enemy.enraged ? 1.25 : 1), dt);
+        moveToward(enemy, player, type.speed, dt);
       }
     } else if (currentDistance > type.reach + 10) {
-      moveToward(enemy, player, type.speed, dt);
+      moveToward(enemy, player, type.speed * (enemy.enraged ? 1.25 : 1), dt);
     }
   }
 
