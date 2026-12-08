@@ -57,13 +57,14 @@
   </section>
   <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角房间，显示冒险者和腐雾虫的位置"></canvas></section>
   <section class="blessing-choice" id="blessing-choice" hidden><strong>房间清理完成 · 选择一项祝福</strong><div class="blessing-options" id="blessing-options"></div></section>
+  <section class="blessing-choice" id="reward-choice" hidden><strong>精英战胜利 · 选择一枚刻印（下一次冒险生效）</strong><div class="blessing-options" id="reward-options"></div></section>
   <div class="message" id="message" role="status" aria-live="polite">点击「开始遭遇」。开始前不会推进，暂停后战斗完全停止。</div>
   <div class="actions"><button class="primary" id="start">开始遭遇</button><button id="pause" disabled>暂停</button></div>
   <div class="foot">三种敌人拥有不同移动、攻击距离、预警时间和伤害。自动侧闪并非无敌，躲避失败仍会受伤。</div>
 </main>
 <script type="module">
-  import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, chooseDungeonBlessing, DUNGEON_ROOMS } from './run.js';
-  import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS } from './engine.js';
+  import { createDungeonRun, startDungeonRun, pauseDungeonRun, resumeDungeonRun, advanceDungeonRun, chooseDungeonBlessing, chooseEliteReward, DUNGEON_ROOMS } from './run.js';
+  import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS } from './engine.js';
 
   const canvas = document.querySelector('#scene');
   const ctx = canvas.getContext('2d');
@@ -80,6 +81,8 @@
     pause: document.querySelector('#pause'),
     blessingChoice: document.querySelector('#blessing-choice'),
     blessingOptions: document.querySelector('#blessing-options'),
+    rewardChoice: document.querySelector('#reward-choice'),
+    rewardOptions: document.querySelector('#reward-options'),
   };
   let state = createDungeonRun();
   let previous = 0;
@@ -162,6 +165,7 @@
 
     if (state.phase === 'ready') text('等待出发', 160, 186, '#c2d0bb', 13);
     if (state.phase === 'running' && state.combat.phase === 'won') text('穿过通道…', 160, 186, '#f2d28c', 16);
+    if (state.phase === 'reward') text('精英战胜利', 160, 186, '#f2d28c', 16);
     if (state.phase === 'won') text('探索完成', 160, 186, '#f2d28c', 16);
     if (state.phase === 'lost') text('冒险者倒下', 160, 186, '#e39a85', 16);
     if (state.phase === 'paused') text('已暂停', 160, 186, '#f2d28c', 16);
@@ -175,7 +179,8 @@
     const blessingNames = player.blessings.map(id => BLESSING_TYPES[id].name).join('、');
     const activeCombo = Object.values(BLESSING_COMBOS).find(combo => combo.blessings.every(id => player.blessings.includes(id)));
     const comboName = activeCombo ? ` · ✦${activeCombo.name}` : '';
-    ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}${blessingNames ? ` · ${blessingNames}` : ''}${comboName}`;
+    const rewardNames = player.awakenings.map(id => ELITE_REWARDS[id].name).join('、');
+    ui.playerWeapon.textContent = `冒险者 · ${WEAPON_TYPES[player.weapon].name}${blessingNames ? ` · ${blessingNames}` : ''}${comboName}${rewardNames ? ` · ${rewardNames}` : ''}`;
     ui.enemyHp.textContent = `生命 ${enemy.hp} / ${enemyMaxHp}`;
     ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}${enemy.enraged ? ' · 狂怒' : ''}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
@@ -187,6 +192,7 @@
     ui.start.textContent = state.phase === 'ready' ? '开始探索' : '重新开始';
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.blessingChoice.hidden = state.phase !== 'choice';
+    ui.rewardChoice.hidden = state.phase !== 'reward';
     ui.blessingOptions.replaceChildren();
     if (state.phase === 'choice') {
       for (const id of state.availableBlessings) {
@@ -199,6 +205,20 @@
         button.append(title, detail);
         button.addEventListener('click', () => { chooseDungeonBlessing(state, id); render(); });
         ui.blessingOptions.append(button);
+      }
+    }
+    ui.rewardOptions.replaceChildren();
+    if (state.phase === 'reward') {
+      for (const id of state.availableRewards) {
+        const reward = ELITE_REWARDS[id];
+        const button = document.createElement('button');
+        const title = document.createElement('strong');
+        const detail = document.createElement('span');
+        title.textContent = reward.name;
+        detail.textContent = reward.description;
+        button.append(title, detail);
+        button.addEventListener('click', () => { chooseEliteReward(state, id); render(); });
+        ui.rewardOptions.append(button);
       }
     }
     ui.pause.textContent = state.phase === 'paused' ? '继续' : '暂停';
@@ -216,13 +236,16 @@
   }
 
   ui.weapon.addEventListener('change', () => {
-    if (state.phase === 'ready') state = createDungeonRun(state.seed, ui.weapon.value);
+    if (['ready', 'won', 'lost'].includes(state.phase)) {
+      const seed = state.phase === 'ready' ? state.seed : state.seed + 1;
+      state = createDungeonRun(seed, ui.weapon.value, state.awakenings);
+    }
     render();
   });
 
   ui.start.addEventListener('click', () => {
-    if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1, ui.weapon.value);
-    else if (state.phase === 'ready') state = createDungeonRun(state.seed, ui.weapon.value);
+    if (['won', 'lost'].includes(state.phase)) state = createDungeonRun(state.seed + 1, ui.weapon.value, state.awakenings);
+    else if (state.phase === 'ready') state = createDungeonRun(state.seed, ui.weapon.value, state.awakenings);
     startDungeonRun(state);
     render();
   });

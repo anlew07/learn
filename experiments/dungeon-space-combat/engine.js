@@ -16,6 +16,17 @@ export const BLESSING_COMBOS = Object.freeze({
   }),
 });
 
+export const ELITE_REWARDS = Object.freeze({
+  armor_break: Object.freeze({
+    id: 'armor_break', name: '破甲刻印', description: '所有武器命中伤害 +1',
+    damage: 1, intervalMultiplier: 1,
+  }),
+  wind_step: Object.freeze({
+    id: 'wind_step', name: '疾风刻印', description: '攻击间隔额外缩短 10%',
+    damage: 0, intervalMultiplier: 0.9,
+  }),
+});
+
 export const WEAPON_TYPES = Object.freeze({
   shortblade: Object.freeze({
     id: 'shortblade', name: '旅人短剑', role: '均衡近战',
@@ -94,16 +105,17 @@ function getEnemyType(kind) {
   return type;
 }
 
-export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shortblade', blessings = []) {
+export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shortblade', blessings = [], awakenings = []) {
   const type = getEnemyType(enemyKind);
   const weapon = getWeaponType(weaponKind);
   for (const id of blessings) if (!BLESSING_TYPES[id]) throw new Error(`Unknown blessing: ${id}`);
+  for (const id of awakenings) if (!ELITE_REWARDS[id]) throw new Error(`Unknown elite reward: ${id}`);
   return {
     seed,
     phase: 'ready',
     elapsed: 0,
     player: {
-      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0, weapon: weapon.id, blessings: [...blessings],
+      x: 160, y: 278, hp: PLAYER.maxHp, cooldown: 0, weapon: weapon.id, blessings: [...blessings], awakenings: [...awakenings],
       attacks: 0, damage: 0, dodges: 0,
       distanceTotal: 0, distanceSamples: 0, minDistance: Number.POSITIVE_INFINITY,
     },
@@ -216,15 +228,21 @@ function tick(state, dt) {
     sum.intervalMultiplier *= blessing.intervalMultiplier;
     return sum;
   }, { damage: 0, reach: 0, intervalMultiplier: 1 });
+  const awakeningBonuses = player.awakenings.reduce((sum, id) => {
+    const reward = ELITE_REWARDS[id];
+    sum.damage += reward.damage;
+    sum.intervalMultiplier *= reward.intervalMultiplier;
+    return sum;
+  }, { damage: 0, intervalMultiplier: 1 });
   const combo = Object.values(BLESSING_COMBOS).find(candidate =>
     candidate.blessings.every(id => player.blessings.includes(id)),
   );
   const comboBonus = combo && (player.attacks + 1) % combo.bonusEvery === 0
     ? combo.bonusDamage
     : 0;
-  const attackDamage = weapon.damage + bonuses.damage + comboBonus;
+  const attackDamage = weapon.damage + bonuses.damage + awakeningBonuses.damage + comboBonus;
   const attackReach = weapon.reach + bonuses.reach;
-  const attackInterval = weapon.interval * bonuses.intervalMultiplier;
+  const attackInterval = weapon.interval * bonuses.intervalMultiplier * awakeningBonuses.intervalMultiplier;
   state.elapsed += dt;
   player.cooldown = Math.max(0, player.cooldown - dt);
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);
