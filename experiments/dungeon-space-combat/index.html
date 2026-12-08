@@ -249,10 +249,13 @@
   }
 
   ui.weapon.addEventListener('change', () => {
-    if (['ready', 'won', 'lost'].includes(state.phase)) {
-      const seed = state.phase === 'ready' ? state.seed : state.seed + 1;
-      state = createDungeonRun(seed, ui.weapon.value, state.awakenings);
+    if (['ready', 'between-runs', 'failed', 'complete'].includes(session.phase)) {
+      session.weaponKind = ui.weapon.value;
+      if (session.phase === 'ready') {
+        session = createDungeonSession(session.seed, ui.weapon.value, { runLimit: session.runLimit, awakenings: session.awakenings });
+      }
     }
+    state = session.run;
     render();
   });
 
