@@ -53,4 +53,15 @@ describe('blessing combo: keen edge + quick hands', () => {
     }
     expect(second).toEqual(first);
   });
+  it('unlocks shatter flurry when keen edge is paired with the armor-break elite relic', () => {
+    const combat = createCombat(23, 'brute', 'shortblade', ['keen_edge'], ['armor_break']);
+    combat.enemy.cooldown = 999;
+    startCombat(combat);
+    advanceUntilAttacks(combat, 3);
+
+    // Three base hits: (6 weapon + 1 blessing + 1 relic) x 3, plus the combo's +2.
+    expect(combat.player.damage).toBe(26);
+    expect(combat.log).toContain('碎甲连斩触发');
+  });
+
 });
