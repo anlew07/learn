@@ -217,20 +217,13 @@
       preview.className = 'choice-preview';
       preview.textContent = changes.length ? `选择后 · ${changes.join(' · ')}` : '选择后 · 攻击面板不变';
       button.append(preview);
-      if (catalog === BLESSING_TYPES) {
-        const player = state.combat.player;
-        const nextBlessings = [...player.blessings, id];
-        const unlocked = Object.values(BLESSING_COMBOS).filter(combo =>
-          combo.blessings.every(item => nextBlessings.includes(item))
-          && !combo.blessings.every(item => player.blessings.includes(item))
-          && (combo.awakenings ?? []).every(item => player.awakenings.includes(item)),
-        );
-        if (unlocked.length) {
-          const synergy = document.createElement('span');
-          synergy.className = 'synergy';
-          synergy.textContent = unlocked.map(combo => combo.name + '：' + combo.description).join('；');
-          button.append(synergy);
-        }
+      const currentComboIds = new Set(currentStats.combos.map(combo => combo.id));
+      const unlocked = nextStats.combos.filter(combo => !currentComboIds.has(combo.id));
+      if (unlocked.length) {
+        const synergy = document.createElement('span');
+        synergy.className = 'synergy';
+        synergy.textContent = unlocked.map(combo => combo.name + '：' + combo.description).join('；');
+        button.append(synergy);
       }
       button.addEventListener('click', () => {
         if (!select(session, id)) return;
