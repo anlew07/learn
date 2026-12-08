@@ -25,4 +25,4 @@ npx playwright test --grep "dungeon session|three genuine adventures"
 
 ## 后续问题修正
 
-用户反馈选择祝福时战斗窗口突然缩小。检查发现页面主样式曾在 `choice/reward/won/lost` 阶段将 Canvas 降至 22dvh，小屏媒体查询又降至 28dvh。本次移除全部阶段缩放规则，并将 Playwright 验收改为逐视口比较战斗中、祝福选择、精英刻印选择时 `.stage` 与 Canvas 的宽高，误差不超过 1px。选择卡片仍保持原触控尺寸；短屏依靠自然纵向滚动，不挤压战斗窗口。
+用户反馈选择祝福时战斗窗口突然缩小。检查发现页面主样式曾在 `choice/reward/won/lost` 阶段将 Canvas 降至 22dvh，小屏媒体查询又降至 28dvh。本次移除全部阶段缩放规则，并将 Playwright 验收改为逐视口比较战斗中、祝福选择、精英刻印选择时 `.stage` 与 Canvas 的宽高，误差不超过 1px。选择卡片仍保持原触控尺寸；选择阶段隐藏已经结束用途的生命 HUD 和次要进度说明，释放空间但不改变场景大小；若更小设备仍不足，允许页面自然纵向滚动。

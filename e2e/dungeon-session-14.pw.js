@@ -101,6 +101,7 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       await expect(page.locator("#blessing-choice")).toBeVisible();
       await expect(page.locator("#message")).toBeHidden();
       await expect(page.locator("#actions")).toBeHidden();
+      await expect(page.locator(".hud")).toBeHidden();
       const choiceStage = await page.locator(".stage").boundingBox();
       const choiceCanvas = await page.locator("#scene").boundingBox();
       expect(Math.abs(choiceStage.width - activeStage.width)).toBeLessThanOrEqual(1);
@@ -130,6 +131,7 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       expect(Math.abs(rewardCanvas.height - activeCanvas.height)).toBeLessThanOrEqual(1);
       await expect(page.locator("#message")).toBeHidden();
       await expect(page.locator("#actions")).toBeHidden();
+      await expect(page.locator("#hud")).toBeHidden();
       const id = round === 1 ? "armor_break" : "wind_step";
       const choice = page.locator('#reward-options button[data-choice-id="' + id + '"]');
       const original = await choice.elementHandle();
