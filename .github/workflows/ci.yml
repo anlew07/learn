@@ -86,3 +86,34 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  dungeon-preview-e2e:
+    name: Dungeon production preview (Pages base path)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build -- --base=/learn/
+      - run: npx playwright install --with-deps chromium
+      - name: Verify the built dungeon under the real Pages path
+        run: npx playwright test --config playwright.dungeon-preview.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dungeon-preview-browser-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h5-playtest-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

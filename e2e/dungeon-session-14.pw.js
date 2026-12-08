@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const url = "/experiments/dungeon-space-combat/";
+const url = "./experiments/dungeon-space-combat/";
 const viewports = [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
@@ -12,12 +12,23 @@ async function tapVisible(page, locator) {
   const rect = await locator.boundingBox();
   const viewport = page.viewportSize();
   expect(rect).not.toBeNull();
+  expect(rect.x).toBeGreaterThanOrEqual(-0.5);
+  expect(rect.y).toBeGreaterThanOrEqual(-0.5);
+  expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 0.5);
+  expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height + 0.5);
+  expect(rect.height).toBeGreaterThanOrEqual(44);
   const x = rect.x + rect.width / 2;
   const y = rect.y + rect.height / 2;
   expect(x).toBeGreaterThan(0);
   expect(y).toBeGreaterThan(0);
   expect(x).toBeLessThan(viewport.width);
   expect(y).toBeLessThan(viewport.height);
+  expect(
+    await locator.evaluate(
+      (element, point) => element.contains(document.elementFromPoint(point.x, point.y)),
+      { x, y },
+    ),
+  ).toBe(true);
   await page.touchscreen.tap(x, y);
 }
 
@@ -33,6 +44,7 @@ for (const viewport of viewports) {
     await page.locator("#weapon").selectOption("staff");
     await tapVisible(page, page.locator("#start"));
     await expect(page.locator("#pause")).toBeEnabled();
+    await expect(page.locator("#weapon-select")).toBeHidden();
     await expect(page.locator(".hud .panel:first-child small")).toContainText("星纹法杖");
     await tapVisible(page, page.locator("#pause"));
     await expect(page.locator("#message")).toContainText("已暂停");
@@ -45,13 +57,31 @@ for (const viewport of viewports) {
 }
 
 // prettier-ignore
-test("three genuine adventures preserve choice targets, switch weapons and reset a new session", async ({ page }) => {
+for (const viewport of viewports) {
+test("three genuine adventures on " + viewport.width + "x" + viewport.height, async ({ page }) => {
   test.setTimeout(90_000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(viewport);
+  await page.addInitScript(() => {
+    window.dungeonStorageCalls = [];
+    for (const [prototype, methods] of [
+      [Storage.prototype, ["getItem", "setItem", "removeItem", "clear"]],
+      [IDBFactory.prototype, ["open", "deleteDatabase"]],
+    ]) {
+      for (const method of methods) {
+        const original = prototype[method];
+        prototype[method] = function (...args) {
+          window.dungeonStorageCalls.push(method);
+          return original.apply(this, args);
+        };
+      }
+    }
+  });
   await page.clock.install({ time: new Date("2026-12-08T00:00:00Z") });
-  await page.goto(url);
+  const response = await page.goto(url);
+  expect(response?.ok()).toBe(true);
+  await expect(page.getByRole("heading", { name: "石径地牢" })).toBeVisible();
   await page.locator("#weapon").selectOption("staff");
   await tapVisible(page, page.locator("#start"));
 
@@ -60,6 +90,7 @@ test("three genuine adventures preserve choice targets, switch weapons and reset
     for (let room = 0; room < 2; room += 1) {
       await page.clock.runFor(12_000);
       await expect(page.locator("#blessing-choice")).toBeVisible();
+      await expect(page.locator("#weapon-select")).toBeHidden();
       const choice = page.locator("#blessing-options button").first();
       const original = await choice.elementHandle();
       await page.clock.runFor(500);
@@ -81,6 +112,7 @@ test("three genuine adventures preserve choice targets, switch weapons and reset
       await expect(page.locator("#reward-choice")).toBeHidden();
       await expect(page.locator("#session-title")).toContainText(round + " 趟完成");
       await expect(page.locator("#session-detail")).toContainText("破甲刻印");
+      await expect(page.locator("#weapon-select")).toBeVisible();
       if (round === 1) {
         await page.locator("#weapon").selectOption("spear");
         await page.clock.runFor(500);
@@ -99,8 +131,12 @@ test("three genuine adventures preserve choice targets, switch weapons and reset
   await tapVisible(page, page.locator("#start"));
   await expect(page.locator("#session-title")).toContainText("第 1 / 3 趟冒险");
   await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
+  expect(await page.evaluate(() => window.dungeonStorageCalls)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await page.reload();
   await expect(page.locator("#start")).toHaveText("开始探索");
   await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
+  expect(await page.evaluate(() => window.dungeonStorageCalls)).toEqual([]);
   expect(errors).toEqual([]);
 });
+}
