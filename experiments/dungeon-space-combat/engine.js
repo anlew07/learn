@@ -135,7 +135,7 @@ export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shor
       kind: type.id,
       enraged: false,
       x: 160, y: 92, hp: type.maxHp, maxHp: type.maxHp,
-      cooldown: 0.55, windup: 0, windupElapsed: 0, dodgeAttempted: false, targetX: 160, targetY: 278,
+      cooldown: 0.55, windup: 0, windupElapsed: 0, dodgeAttempted: false, dodgeDirection: null, targetX: 160, targetY: 278,
       attacks: 0, damage: 0, hits: 0,
     },
     log: `你进入了房间。遭遇：${type.name}（${type.role}）。`,
@@ -191,26 +191,28 @@ function moveAway(actor, target, speed, dt) {
 function dodgeTelegraph(player, enemy, type, dt) {
   const dx = enemy.targetX - player.x;
   const dy = enemy.targetY - player.y;
-  let distance = Math.hypot(dx, dy);
+  const distance = Math.hypot(dx, dy);
   if (distance > (type.impactReach ?? type.reach) + 8) return false;
 
-  let axisX = dx;
-  let axisY = dy;
-  if (distance < 0.001) {
-    axisX = player.x - enemy.x;
-    axisY = player.y - enemy.y;
-    distance = Math.hypot(axisX, axisY) || 1;
+  if (!enemy.dodgeDirection) {
+    let axisX = dx;
+    let axisY = dy;
+    let axisLength = distance;
+    if (axisLength < 0.001) {
+      axisX = player.x - enemy.x;
+      axisY = player.y - enemy.y;
+      axisLength = Math.hypot(axisX, axisY) || 1;
+    }
+    const side = enemy.attacks % 2 === 0 ? 1 : -1;
+    enemy.dodgeDirection = { x: (-axisY / axisLength) * side, y: (axisX / axisLength) * side };
   }
 
-  const side = enemy.attacks % 2 === 0 ? 1 : -1;
-  const direction = { x: (-axisY / distance) * side, y: (axisX / distance) * side };
   const travel = Math.min(type.dodgeSpeed * dt, 8);
-  player.x += direction.x * travel;
-  player.y += direction.y * travel;
+  player.x += enemy.dodgeDirection.x * travel;
+  player.y += enemy.dodgeDirection.y * travel;
   clampActor(player);
   return true;
 }
-
 function resolveEnemyAttack(state, type) {
   const { player, enemy } = state;
   enemy.attacks += 1;
@@ -228,6 +230,7 @@ function resolveEnemyAttack(state, type) {
     state.log = `${type.name}的攻击落空，冒险者躲开了危险。`;
   }
   enemy.cooldown = type.interval * (enemy.enraged ? 0.8 : 1);
+  enemy.dodgeDirection = null;
 }
 
 function tick(state, dt) {
@@ -305,6 +308,7 @@ function tick(state, dt) {
       enemy.windup = type.windup;
       enemy.windupElapsed = 0;
       enemy.dodgeAttempted = false;
+      enemy.dodgeDirection = null;
       state.log = `${type.name}开始蓄力！危险范围已经显现。`;
     } else if (enemy.kind === 'spitter') {
       if (currentDistance < type.preferredRange - type.rangeTolerance) {
