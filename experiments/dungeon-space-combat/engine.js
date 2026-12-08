@@ -290,6 +290,9 @@ function tick(state, dt) {
 
   if (enemy.hp > 0) {
     const currentDistance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+    // Melee windup must start within the actual impact radius.
+    const engageRange = type.engageRange ?? (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach);
+    const approachRange = type.attackMode === 'melee' ? type.reach : type.reach + 10;
     if (enemy.windup > 0) {
       const dodgeWindow = type.dodgeWindow ?? type.windup;
       if (enemy.windupElapsed < dodgeWindow && dodgeTelegraph(player, enemy, type, dt)) {
@@ -302,7 +305,7 @@ function tick(state, dt) {
       enemy.windupElapsed += dt;
       enemy.windup = Math.max(0, enemy.windup - dt);
       if (enemy.windup === 0) resolveEnemyAttack(state, type);
-    } else if (enemy.cooldown === 0 && currentDistance <= (type.engageRange ?? (enemy.kind === 'spitter' ? type.preferredRange + type.rangeTolerance : type.reach + 10))) {
+    } else if (enemy.cooldown === 0 && currentDistance <= engageRange) {
       enemy.targetX = type.attackMode === 'melee' ? enemy.x : player.x;
       enemy.targetY = type.attackMode === 'melee' ? enemy.y : player.y;
       enemy.windup = type.windup;
@@ -316,7 +319,7 @@ function tick(state, dt) {
       } else if (currentDistance > type.preferredRange + type.rangeTolerance) {
         moveToward(enemy, player, type.speed, dt);
       }
-    } else if (currentDistance > type.reach + 10) {
+    } else if (currentDistance > approachRange) {
       moveToward(enemy, player, type.speed * (enemy.enraged ? 1.25 : 1), dt);
     }
   }
