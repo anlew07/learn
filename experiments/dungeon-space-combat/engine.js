@@ -237,13 +237,12 @@ function tick(state, dt) {
     player.cooldown = attackInterval;
     player.attacks += 1;
     player.damage += attackDamage;
-    if (enteredEnrage) {
-      state.log = '石甲督军的护甲崩裂，进入狂怒阶段！攻击更猛烈了。';
-    } else {
-      state.log = comboBonus > 0
-        ? `${combo.name}触发！${weapon.name}造成 ${attackDamage} 点伤害。`
-        : `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
-    }
+    const attackLog = comboBonus > 0
+      ? `${combo.name}触发！${weapon.name}造成 ${attackDamage} 点伤害。`
+      : `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
+    state.log = enteredEnrage
+      ? `石甲督军的护甲崩裂，进入狂怒阶段！攻击更猛烈了。${comboBonus > 0 ? ` ${combo.name}同时触发！` : ''}`
+      : attackLog;
   } else if (weapon.preferredRange > 0 && distance < weapon.preferredRange) {
     // Long-reach loadouts try to recover their spacing instead of face-tanking.
     // Retreat speed is intentionally below approach speed; telegraphed dodges remain separate.
