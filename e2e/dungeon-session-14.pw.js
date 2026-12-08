@@ -153,7 +153,11 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       await original.dispose();
       await tapVisible(page, choice);
       await expect(page.locator("#reward-choice")).toBeHidden();
-      await expect(page.locator("#session-title")).toContainText(round + " 趟完成");
+      await expect(page.locator("#run-recap")).toBeVisible();
+      await expect(page.locator("#run-recap-title")).toHaveText("上一趟战绩");
+      await expect(page.locator("#run-recap-rooms .run-recap-room")).toHaveCount(3);
+      await expect(page.locator("#run-recap-stats")).toContainText("造成伤害");
+            await expect(page.locator("#session-title")).toContainText(round + " 趟完成");
       await expect(page.locator("#run-track [data-run-step=\"" + round + "\"]")).toHaveAttribute("data-state", "complete");
       await expect(page.locator("#session-detail")).toContainText("破甲刻印");
       await expect(page.locator("#weapon-select")).toBeVisible();
@@ -165,6 +169,7 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
         await expect(page.locator("#weapon")).toHaveValue("spear");
       }
       await tapVisible(page, page.locator("#start"));
+      await expect(page.locator("#run-recap")).toBeHidden();
       await expect(page.locator("#start")).toBeHidden();
       await expect(page.locator("#pause")).toBeVisible();
       await expect(page.locator("#run-track [data-run-step=\"" + (round + 1) + "\"]")).toHaveAttribute("data-state", "active");
@@ -173,6 +178,8 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
     } else {
       await expect(page.locator("#reward-choice")).toBeHidden();
       await expect(page.locator("#session-title")).toContainText("3 趟完成");
+      await expect(page.locator("#run-recap")).toBeVisible();
+      await expect(page.locator("#run-recap-rooms .run-recap-room")).toHaveCount(3);
       await expect(page.locator("#start")).toBeVisible();
       await expect(page.locator("#pause")).toBeHidden();
       await expect(page.locator("#session-detail")).toContainText("三趟冒险完成");
