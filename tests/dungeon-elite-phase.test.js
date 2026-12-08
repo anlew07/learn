@@ -51,4 +51,22 @@ describe('elite brute phase transition', () => {
     expect(elite.log).not.toContain('进入狂怒阶段');
     expect(firstLog).toContain('进入狂怒阶段');
   });
+  it('applies the movement-speed bonus to the elite, not other enemy roles', () => {
+    const normal = createCombat(51, 'brute', 'shortblade');
+    const enraged = createCombat(51, 'brute', 'shortblade');
+    normal.player.cooldown = 999;
+    enraged.player.cooldown = 999;
+    normal.enemy.cooldown = 999;
+    enraged.enemy.cooldown = 999;
+    enraged.enemy.enraged = true;
+    const startDistance = Math.hypot(normal.enemy.x - normal.player.x, normal.enemy.y - normal.player.y);
+    startCombat(normal);
+    startCombat(enraged);
+    advanceCombat(normal, 0.1);
+    advanceCombat(enraged, 0.1);
+    const normalTravel = startDistance - Math.hypot(normal.enemy.x - normal.player.x, normal.enemy.y - normal.player.y);
+    const enragedTravel = startDistance - Math.hypot(enraged.enemy.x - enraged.player.x, enraged.enemy.y - enraged.player.y);
+    expect(enragedTravel).toBeGreaterThan(normalTravel);
+  });
+
 });
