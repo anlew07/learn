@@ -114,6 +114,41 @@ export const ENEMY_TYPES = Object.freeze({
   }),
 });
 
+export function getCombatBuildStats(player) {
+  const weapon = getWeaponType(player.weapon);
+  const blessingBonuses = player.blessings.reduce((sum, id) => {
+    const blessing = BLESSING_TYPES[id];
+    sum.damage += blessing.damage;
+    sum.reach += blessing.reach;
+    sum.intervalMultiplier *= blessing.intervalMultiplier;
+    return sum;
+  }, { damage: 0, reach: 0, intervalMultiplier: 1 });
+  const awakeningBonuses = player.awakenings.reduce((sum, id) => {
+    const reward = ELITE_REWARDS[id];
+    sum.damage += reward.damage;
+    sum.intervalMultiplier *= reward.intervalMultiplier;
+    return sum;
+  }, { damage: 0, intervalMultiplier: 1 });
+  const activeCombos = Object.values(BLESSING_COMBOS).filter(combo =>
+    combo.blessings.every(id => player.blessings.includes(id))
+    && (combo.awakenings ?? []).every(id => player.awakenings.includes(id)),
+  );
+  const nextHitCombos = activeCombos.filter(combo =>
+    (player.attacks + 1) % combo.bonusEvery === 0,
+  );
+  const damage = weapon.damage + blessingBonuses.damage + awakeningBonuses.damage;
+  const comboDamage = nextHitCombos.reduce((sum, combo) => sum + combo.bonusDamage, 0);
+
+  return {
+    damage,
+    nextHitDamage: damage + comboDamage,
+    reach: weapon.reach + blessingBonuses.reach,
+    interval: weapon.interval * blessingBonuses.intervalMultiplier * awakeningBonuses.intervalMultiplier,
+    combos: activeCombos.map(combo => ({ id: combo.id, name: combo.name, description: combo.description })),
+    nextHitCombos: nextHitCombos.map(combo => ({ id: combo.id, name: combo.name, description: combo.description })),
+  };
+}
+
 function getEnemyType(kind) {
   const type = ENEMY_TYPES[kind];
   if (!type) throw new Error(`Unknown enemy kind: ${kind}`);
@@ -243,31 +278,12 @@ function tick(state, dt) {
   const { player, enemy } = state;
   const type = getEnemyType(enemy.kind);
   const weapon = getWeaponType(player.weapon);
-  const bonuses = player.blessings.reduce((sum, id) => {
-    const blessing = BLESSING_TYPES[id];
-    sum.damage += blessing.damage;
-    sum.reach += blessing.reach;
-    sum.intervalMultiplier *= blessing.intervalMultiplier;
-    return sum;
-  }, { damage: 0, reach: 0, intervalMultiplier: 1 });
-  const awakeningBonuses = player.awakenings.reduce((sum, id) => {
-    const reward = ELITE_REWARDS[id];
-    sum.damage += reward.damage;
-    sum.intervalMultiplier *= reward.intervalMultiplier;
-    return sum;
-  }, { damage: 0, intervalMultiplier: 1 });
-  const activeCombos = Object.values(BLESSING_COMBOS).filter(candidate =>
-    candidate.blessings.every(id => player.blessings.includes(id))
-    && (candidate.awakenings ?? []).every(id => player.awakenings.includes(id)),
-  );
-  const triggeredCombos = activeCombos.filter(combo =>
-    (player.attacks + 1) % combo.bonusEvery === 0,
-  );
-  const comboBonus = triggeredCombos.reduce((sum, combo) => sum + combo.bonusDamage, 0);
-  const comboNames = triggeredCombos.map(combo => combo.name).join('、');
-  const attackDamage = weapon.damage + bonuses.damage + awakeningBonuses.damage + comboBonus;
-  const attackReach = weapon.reach + bonuses.reach;
-  const attackInterval = weapon.interval * bonuses.intervalMultiplier * awakeningBonuses.intervalMultiplier;
+  const buildStats = getCombatBuildStats(player);
+  const comboBonus = buildStats.nextHitDamage - buildStats.damage;
+  const comboNames = buildStats.nextHitCombos.map(combo => combo.name).join('、');
+  const attackDamage = buildStats.nextHitDamage;
+  const attackReach = buildStats.reach;
+  const attackInterval = buildStats.interval;
   state.elapsed += dt;
   player.cooldown = Math.max(0, player.cooldown - dt);
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);

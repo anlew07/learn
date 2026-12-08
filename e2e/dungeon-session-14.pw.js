@@ -117,6 +117,10 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       expect(Math.abs(choiceCanvas.height - activeCanvas.height)).toBeLessThanOrEqual(1);
       const choiceCards = await page.locator("#blessing-options button").all();
       expect(choiceCards).toHaveLength(2);
+      for (const card of choiceCards) {
+        await expect(card.locator(".choice-preview")).toContainText("选择后");
+        await expect(card.locator(".choice-preview")).toContainText(/伤害|间隔|距离|下一击/);
+      }
       for (const card of choiceCards) expect((await card.boundingBox()).height).toBeGreaterThanOrEqual(76);
       await expect(page.locator("#weapon-select")).toBeHidden();
       const choice = page.locator("#blessing-options button").first();
@@ -130,6 +134,11 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
     await page.clock.runFor(12_000);
     if (round < 3) {
       await expect(page.locator("#reward-choice")).toBeVisible();
+      await expect(page.locator("#reward-options button[data-choice-id='wind_step'] .choice-preview")).toContainText("间隔");
+      await expect(page.locator("#reward-options button")).toHaveCount(round === 1 ? 2 : 1);
+      if (round === 1) {
+        await expect(page.locator("#reward-options button[data-choice-id='armor_break'] .choice-preview")).toContainText("伤害");
+      }
       const rewardStage = await page.locator(".stage").boundingBox();
       const rewardCanvas = await page.locator("#scene").boundingBox();
       expect(Math.abs(rewardStage.width - activeStage.width)).toBeLessThanOrEqual(1);
