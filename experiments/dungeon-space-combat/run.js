@@ -70,8 +70,43 @@ export function createDungeonRun(seed = 1, weaponKind = 'shortblade', startingAw
     awakenings: [...startingAwakenings],
     availableBlessings: [],
     availableRewards: [],
+    roomResults: [],
     combat: createRoomCombat(seed, 0, weaponKind, [], startingAwakenings),
     log: '沿着石径进入地牢。角色会自主探索并处理遭遇。',
+  };
+}
+
+function recordRoomResult(run) {
+  if (run.roomResults.some(result => result.roomIndex === run.roomIndex)) return;
+  const room = DUNGEON_ROOMS[run.roomIndex];
+  const combat = run.combat;
+  run.roomResults.push({
+    roomIndex: run.roomIndex,
+    roomName: room.name,
+    enemyName: ENEMY_TYPES[combat.enemy.kind].name,
+    result: combat.phase,
+    seconds: Number(combat.elapsed.toFixed(2)),
+    damageDealt: combat.player.damage,
+    damageTaken: combat.enemy.damage,
+    attacks: combat.player.attacks,
+    dodgeAttempts: combat.player.dodges,
+    remainingHp: combat.player.hp,
+  });
+}
+
+export function summarizeDungeonRun(run) {
+  const rooms = (run.roomResults ?? []).map(room => ({ ...room }));
+  return {
+    roomsCleared: rooms.filter(room => room.result === 'won').length,
+    roomsTotal: DUNGEON_ROOMS.length,
+    damageDealt: rooms.reduce((sum, room) => sum + room.damageDealt, 0),
+    damageTaken: rooms.reduce((sum, room) => sum + room.damageTaken, 0),
+    attacks: rooms.reduce((sum, room) => sum + room.attacks, 0),
+    dodgeAttempts: rooms.reduce((sum, room) => sum + room.dodgeAttempts, 0),
+    elapsedSeconds: Number(rooms.reduce((sum, room) => sum + room.seconds, 0).toFixed(1)),
+    blessings: [...run.blessings],
+    awakenings: [...run.awakenings],
+    rooms,
   };
 }
 
@@ -131,6 +166,7 @@ export function advanceDungeonRun(run, deltaSeconds) {
   if (run.combat.phase === 'running') {
     if (!advanceCombat(run.combat, delta)) return false;
     run.log = run.combat.log;
+    if (run.combat.phase === 'won' || run.combat.phase === 'lost') recordRoomResult(run);
     if (run.combat.phase === 'lost') {
       run.phase = 'lost';
       run.log = '冒险者倒下了。本次探索结束。';
