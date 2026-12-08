@@ -140,3 +140,43 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
   expect(errors).toEqual([]);
 });
 }
+
+// prettier-ignore
+for (const reducedMotion of ["no-preference", "reduce"]) {
+  test("real canvas feedback and pause freeze: " + reducedMotion, async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => {
+      window.dungeonCanvasLabels = new Set();
+      const original = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
+        window.dungeonCanvasLabels.add(String(value));
+        return original.call(this, value, ...args);
+      };
+    });
+    await page.clock.install({ time: new Date("2026-12-08T00:00:00Z") });
+    await page.goto(url);
+    await page.locator("#weapon").selectOption("staff");
+    await tapVisible(page, page.locator("#start"));
+    await page.clock.runFor(2500);
+    const labels = await page.evaluate(() => [...window.dungeonCanvasLabels]);
+    expect(labels.some(value => /^−\d+$/.test(value))).toBe(true);
+    expect(labels).toContain("危险区域");
+    if (reducedMotion === "no-preference") {
+      await testInfo.attach("battle-feedback", { body: await page.screenshot(), contentType: "image/png" });
+    }
+    await tapVisible(page, page.locator("#pause"));
+    const paused = await page.locator("#scene").evaluate(canvas => canvas.toDataURL());
+    await page.clock.runFor(1000);
+    expect(await page.locator("#scene").evaluate(canvas => canvas.toDataURL())).toBe(paused);
+    await tapVisible(page, page.locator("#pause"));
+    await page.clock.runFor(12_000);
+    await expect(page.locator("#blessing-choice")).toBeVisible();
+    if (reducedMotion === "no-preference") {
+      await testInfo.attach("room-choice", { body: await page.screenshot(), contentType: "image/png" });
+    }
+    expect(errors).toEqual([]);
+  });
+}
