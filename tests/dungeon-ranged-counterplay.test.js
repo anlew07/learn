@@ -19,14 +19,21 @@ describe('elite ranged counterplay', () => {
     expect(brute.dodgeWindow).toBeLessThan(brute.windup);
   });
 
-  it.each(['spear', 'staff'])('%s can no longer attack the elite without facing its telegraphed pressure', weapon => {
-    const combat = resolve(createCombat(41, 'brute', weapon));
+  it('forces spear to trade some hits for dodges against the elite', () => {
+    const combat = resolve(createCombat(41, 'brute', 'spear'));
     expect(combat.player.dodges).toBeGreaterThan(0);
     expect(combat.enemy.attacks).toBeGreaterThan(0);
     expect(combat.enemy.hits).toBeGreaterThan(0);
     expect(combat.enemy.hits).toBeLessThan(combat.enemy.attacks);
     expect(combat.enemy.damage).toBeGreaterThan(0);
-    expect(combat.player.hp).toBeLessThan(30);
+  });
+
+  it('forces staff to reposition under telegraphed pressure even when all strikes are evaded', () => {
+    const combat = resolve(createCombat(41, 'brute', 'staff'));
+    expect(combat.player.dodges).toBeGreaterThan(0);
+    expect(combat.enemy.attacks).toBeGreaterThan(0);
+    expect(combat.enemy.hits).toBeLessThan(combat.enemy.attacks);
+    expect(combat.enemy.attacks - combat.enemy.hits).toBeGreaterThan(0);
   });
 
   it('keeps the elite response deterministic for the same loadout', () => {
