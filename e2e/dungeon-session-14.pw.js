@@ -1,35 +1,106 @@
 import { expect, test } from "@playwright/test";
 
+const url = "/experiments/dungeon-space-combat/";
 const viewports = [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
   { width: 430, height: 932 },
 ];
 
+async function tapVisible(page, locator) {
+  await expect(locator).toBeVisible();
+  const rect = await locator.boundingBox();
+  const viewport = page.viewportSize();
+  expect(rect).not.toBeNull();
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  expect(x).toBeGreaterThan(0);
+  expect(y).toBeGreaterThan(0);
+  expect(x).toBeLessThan(viewport.width);
+  expect(y).toBeLessThan(viewport.height);
+  await page.touchscreen.tap(x, y);
+}
+
 // prettier-ignore
 for (const viewport of viewports) {
-  test(
-    "dungeon session UI fits and starts on " + viewport.width + "x" + viewport.height,
-    async ({ page }) => {
-      const pageErrors = [];
-      page.on("pageerror", error => pageErrors.push(error.message));
-      await page.setViewportSize(viewport);
-      await page.goto("/experiments/dungeon-space-combat/");
-      await expect(page.getByRole("heading", { name: "石径遭遇" })).toBeVisible();
-      await expect(page.locator("#session-title")).toContainText("第 1 / 3 趟冒险");
-      await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
-      await page.locator("#weapon").selectOption("staff");
-      await page.getByRole("button", { name: "开始探索" }).click();
-      await expect(page.getByRole("button", { name: "暂停" })).toBeEnabled();
-      await expect(page.locator(".hud .panel:first-child small")).toContainText("星纹法杖");
-      await page.getByRole("button", { name: "暂停" }).click();
-      await expect(page.locator("#message")).toContainText("已暂停");
-      await page.getByRole("button", { name: "继续" }).click();
-      await expect(page.locator("#message")).toContainText("继续冒险");
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-      ).toBeLessThanOrEqual(1);
-      expect(pageErrors).toEqual([]);
-    },
-  );
+  test("dungeon session mobile entry " + viewport.width + "x" + viewport.height, async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.setViewportSize(viewport);
+    await page.goto(url);
+    await expect(page.locator("#session-title")).toContainText("第 1 / 3 趟冒险");
+    await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
+    await page.locator("#weapon").selectOption("staff");
+    await tapVisible(page, page.locator("#start"));
+    await expect(page.locator("#pause")).toBeEnabled();
+    await expect(page.locator(".hud .panel:first-child small")).toContainText("星纹法杖");
+    await tapVisible(page, page.locator("#pause"));
+    await expect(page.locator("#message")).toContainText("已暂停");
+    await expect(page.locator("#pause")).toHaveText("继续");
+    await tapVisible(page, page.locator("#pause"));
+    await expect(page.locator("#pause")).toHaveText("暂停");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+  });
 }
+
+// prettier-ignore
+test("three genuine adventures preserve choice targets, switch weapons and reset a new session", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date("2026-12-08T00:00:00Z") });
+  await page.goto(url);
+  await page.locator("#weapon").selectOption("staff");
+  await tapVisible(page, page.locator("#start"));
+
+  for (let round = 1; round <= 3; round += 1) {
+    await expect(page.locator("#session-title")).toContainText("第 " + round + " / 3 趟冒险");
+    for (let room = 0; room < 2; room += 1) {
+      await page.clock.runFor(12_000);
+      await expect(page.locator("#blessing-choice")).toBeVisible();
+      const choice = page.locator("#blessing-options button").first();
+      const original = await choice.elementHandle();
+      await page.clock.runFor(500);
+      expect(await original.evaluate(element => element.isConnected)).toBe(true);
+      await original.dispose();
+      await tapVisible(page, choice);
+      await expect(page.locator("#blessing-choice")).toBeHidden();
+    }
+    await page.clock.runFor(12_000);
+    if (round < 3) {
+      await expect(page.locator("#reward-choice")).toBeVisible();
+      const id = round === 1 ? "armor_break" : "wind_step";
+      const choice = page.locator('#reward-options button[data-choice-id="' + id + '"]');
+      const original = await choice.elementHandle();
+      await page.clock.runFor(500);
+      expect(await original.evaluate(element => element.isConnected)).toBe(true);
+      await original.dispose();
+      await tapVisible(page, choice);
+      await expect(page.locator("#reward-choice")).toBeHidden();
+      await expect(page.locator("#session-title")).toContainText(round + " 趟完成");
+      await expect(page.locator("#session-detail")).toContainText("破甲刻印");
+      if (round === 1) {
+        await page.locator("#weapon").selectOption("spear");
+        await page.clock.runFor(500);
+        await expect(page.locator("#weapon")).toHaveValue("spear");
+      }
+      await tapVisible(page, page.locator("#start"));
+      await expect(page.locator(".hud .panel:first-child small")).toContainText("巡林长枪");
+      await expect(page.locator(".hud .panel:first-child small")).toContainText("破甲刻印");
+    } else {
+      await expect(page.locator("#reward-choice")).toBeHidden();
+      await expect(page.locator("#session-title")).toContainText("3 趟完成");
+      await expect(page.locator("#session-detail")).toContainText("三趟冒险完成");
+      await expect(page.locator("#session-detail")).toContainText("疾风刻印");
+    }
+  }
+  await tapVisible(page, page.locator("#start"));
+  await expect(page.locator("#session-title")).toContainText("第 1 / 3 趟冒险");
+  await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
+  await page.reload();
+  await expect(page.locator("#start")).toHaveText("开始探索");
+  await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
+  expect(errors).toEqual([]);
+});

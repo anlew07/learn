@@ -10,7 +10,9 @@ import {
   failDungeonSessionRun,
   finishDungeonSessionRun,
   startDungeonSession,
+  selectDungeonSessionWeapon,
 } from '../experiments/dungeon-space-combat/session.js';
+import { WEAPON_TYPES } from '../experiments/dungeon-space-combat/engine.js';
 
 describe('multi-run dungeon session progression', () => {
   it('carries unique elite rewards across three explicitly started runs', () => {
@@ -102,4 +104,89 @@ describe('multi-run dungeon session progression', () => {
     expect(session.phase).toBe('failed');
   });
 
+  it.each(Object.keys(WEAPON_TYPES))('completes three real runs and applies both rewards: %s', weapon => {
+    const session = createDungeonSession(1, weapon);
+    expect(startDungeonSession(session)).toBe(true);
+    const step = () => advanceDungeonSession(session, 1 / 60);
+    const untilBoundary = () => {
+      for (let tick = 0; tick < 6000 && session.run.phase === 'running'; tick += 1) step();
+      expect(session.run.phase).not.toBe('running');
+      expect(session.run.phase).not.toBe('lost');
+    };
+
+    for (let round = 1; round <= 3; round += 1) {
+      expect(session.runNumber).toBe(round);
+      expect(session.run.seed).toBe(round);
+      expect(session.run.combat.player.awakenings).toEqual(
+        ['armor_break', 'wind_step'].slice(0, round - 1),
+      );
+      const combat = session.run.combat;
+      for (let tick = 0; tick < 6000 && combat.player.attacks === 0; tick += 1) step();
+      expect(combat.player.attacks).toBe(1);
+      expect(combat.player.damage).toBe(WEAPON_TYPES[weapon].damage + (round > 1 ? 1 : 0));
+      expect(combat.player.cooldown).toBeCloseTo(WEAPON_TYPES[weapon].interval * (round === 3 ? 0.9 : 1));
+
+      for (let room = 0; room < 2; room += 1) {
+        untilBoundary();
+        expect(session.run.phase).toBe('choice');
+        const frozen = structuredClone(session.run);
+        expect(step()).toBe(false);
+        expect(session.run).toEqual(frozen);
+        const choice = session.run.availableBlessings.includes('keen_edge')
+          ? 'keen_edge'
+          : session.run.availableBlessings[0];
+        expect(chooseDungeonSessionBlessing(session, choice)).toBe(true);
+      }
+      untilBoundary();
+      if (round < 3) {
+        expect(session.run.phase).toBe('reward');
+        expect(chooseDungeonSessionEliteReward(session, round === 1 ? 'armor_break' : 'wind_step')).toBe(true);
+        expect(chooseDungeonSessionEliteReward(session, 'armor_break')).toBe(false);
+        expect(session.phase).toBe('between-runs');
+        expect(session.completedRuns).toBe(round);
+        expect(beginNextDungeonSessionRun(session)).toBe(true);
+      } else {
+        expect(session.run.phase).toBe('won');
+        expect(session.run.availableRewards).toEqual([]);
+        expect(session.phase).toBe('complete');
+        expect(session.completedRuns).toBe(3);
+        expect(beginNextDungeonSessionRun(session)).toBe(false);
+      }
+    }
+  });
+
+  it('keeps the selected weapon for the next run without changing a completed fight', () => {
+    const session = createDungeonSession(1);
+    expect(selectDungeonSessionWeapon(session, 'staff')).toBe(true);
+    expect(session.run.combat.player.weapon).toBe('staff');
+    expect(selectDungeonSessionWeapon(session, 'invalid')).toBe(false);
+    startDungeonSession(session);
+    expect(selectDungeonSessionWeapon(session, 'spear')).toBe(false);
+    session.run.phase = 'won';
+    finishDungeonSessionRun(session);
+    expect(selectDungeonSessionWeapon(session, 'spear')).toBe(true);
+    expect(session.run.combat.player.weapon).toBe('staff');
+    expect(beginNextDungeonSessionRun(session)).toBe(true);
+    expect(session.run.combat.player.weapon).toBe('spear');
+  });
+
+  it('does not advance a zero-time tick and settles a lethal attack in the same tick', () => {
+    const session = createDungeonSession(1);
+    startDungeonSession(session);
+    const combat = session.run.combat;
+    combat.player.hp = 1;
+    combat.player.cooldown = 1;
+    combat.enemy.x = combat.player.x;
+    combat.enemy.y = combat.player.y;
+    combat.enemy.targetX = combat.player.x;
+    combat.enemy.targetY = combat.player.y;
+    combat.enemy.windup = 0.001;
+    const snapshot = structuredClone(session);
+    expect(advanceDungeonSession(session, 0)).toBe(false);
+    expect(session).toEqual(snapshot);
+    expect(advanceDungeonSession(session, 1 / 60)).toBe(true);
+    expect(session.run.phase).toBe('lost');
+    expect(session.phase).toBe('failed');
+    expect(session.completedRuns).toBe(0);
+  });
 });

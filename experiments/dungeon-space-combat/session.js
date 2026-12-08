@@ -7,6 +7,7 @@ import {
   resumeDungeonRun,
   startDungeonRun,
 } from './run.js';
+import { WEAPON_TYPES } from './engine.js';
 
 export const DEFAULT_SESSION_RUN_LIMIT = 3;
 
@@ -15,7 +16,10 @@ function uniqueRewards(rewards) {
 }
 
 export function createDungeonSession(seed = 1, weaponKind = 'shortblade', options = {}) {
-  const runLimit = Math.max(1, Math.floor(options.runLimit ?? DEFAULT_SESSION_RUN_LIMIT));
+  const requestedLimit = options.runLimit ?? DEFAULT_SESSION_RUN_LIMIT;
+  const runLimit = Number.isFinite(requestedLimit)
+    ? Math.max(1, Math.floor(requestedLimit))
+    : DEFAULT_SESSION_RUN_LIMIT;
   const awakenings = uniqueRewards(options.awakenings ?? []);
   const run = createDungeonRun(seed, weaponKind, awakenings);
   return {
@@ -28,6 +32,15 @@ export function createDungeonSession(seed = 1, weaponKind = 'shortblade', option
     run,
     completedRuns: 0,
   };
+}
+
+export function selectDungeonSessionWeapon(session, weaponKind) {
+  if (session.phase === 'active' || !Object.hasOwn(WEAPON_TYPES, weaponKind)) return false;
+  if (session.phase === 'ready') {
+    session.run = createDungeonRun(session.run.seed, weaponKind, session.awakenings);
+  }
+  session.weaponKind = weaponKind;
+  return true;
 }
 
 export function startDungeonSession(session) {
@@ -73,13 +86,14 @@ export function finishDungeonSessionRun(session) {
 
 export function beginNextDungeonSessionRun(session, seedOffset = 1) {
   if (session.phase !== 'between-runs') return false;
-  session.runNumber += 1;
-  session.run = createDungeonRun(
-    session.seed + seedOffset * session.runNumber,
+  const nextRun = createDungeonRun(
+    session.run.seed + seedOffset,
     session.weaponKind,
     session.awakenings,
   );
-  startDungeonRun(session.run);
+  if (!startDungeonRun(nextRun)) return false;
+  session.run = nextRun;
+  session.runNumber += 1;
   session.phase = 'active';
   return true;
 }

@@ -15,7 +15,7 @@
     .tag{font-size:10px;letter-spacing:.12em;color:#b9c7b6}
     .intro{font-size:12px;color:#c4cbbb;margin:0}
     .stage{position:relative;border:1px solid #586a50;border-radius:9px;overflow:hidden;background:#1a281e;box-shadow:0 10px 30px #0005}
-    canvas{display:block;width:100%;height:auto;aspect-ratio:320/360;touch-action:pan-y;image-rendering:pixelated}
+    canvas{display:block;width:auto;max-width:100%;height:min(360px,40dvh);margin:auto;aspect-ratio:320/360;touch-action:pan-y;image-rendering:pixelated}
     .weapon-select{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;color:#c4cbbb;font-size:12px}
     select{min-height:40px;border:1px solid #66775e;border-radius:7px;background:#1b2a20;color:#f1eddf;padding:7px;font:inherit}
     .hud{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -26,7 +26,7 @@
     .bar i{display:block;height:100%;background:#8fc58b;transition:width .12s linear}
     .bar.enemy i{background:#d88770}
     .message{min-height:50px;display:flex;align-items:center;border-left:3px solid #d6b779;background:#1c2920;padding:9px 11px;border-radius:4px;font-size:12px;line-height:1.5;color:#e6e1ce}
-    .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions[hidden]{display:none}
     .blessing-choice{border:1px solid #a58b5b;background:#252b20;border-radius:8px;padding:10px;display:grid;gap:8px}
     .blessing-choice[hidden]{display:none}
     .blessing-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -36,12 +36,13 @@
     button.primary{background:#e2c487;border-color:#f1d69c;color:#1b261c}
     button:disabled{opacity:.42}
     .session-panel{border:1px solid #596b50;background:#202d22;border-radius:7px;padding:9px;display:grid;gap:3px}.session-panel strong{font-size:12px;color:#f0d49a}.session-panel span{font-size:11px;color:#c4cbbb;line-height:1.45}.foot{font-size:10px;line-height:1.5;color:#aab7a7;margin-top:auto}
-    @media(max-height:650px){main{gap:7px;padding-top:8px}.intro{display:none}.message{min-height:40px;padding:6px 9px}}
+    @media(max-height:650px){main{gap:7px;padding-top:8px}.intro,.foot{display:none}canvas{height:min(190px,32dvh)}.message{min-height:40px;padding:6px 9px}}
   </style>
 </head>
 <body>
 <main>
-  <header><div><div class="tag">AUTONOMOUS COMBAT · SLICE 02</div><h1>石径遭遇</h1></div><div class="tag">独立实验 / 无存档</div></header>
+  <header><div><div class="tag">自主冒险 · 三趟挑战</div><h1>石径遭遇</h1></div><div class="tag">独立实验 / 无存档</div></header>
+  <section class="session-panel" id="session-panel" aria-live="polite"><strong id="session-title">第 1 / 3 趟冒险</strong><span id="session-detail">本次获得的精英刻印会带入下一趟冒险。</span></section>
   <p class="intro">三种武器各有攻击距离、伤害和速度；三类敌人也有不同的追击与攻击方式。</p>
   <section class="weapon-select" aria-label="武器选择">
     <label for="weapon">出发武器</label>
@@ -58,14 +59,13 @@
   <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角房间，显示冒险者和腐雾虫的位置"></canvas></section>
   <section class="blessing-choice" id="blessing-choice" hidden><strong>房间清理完成 · 选择一项祝福</strong><div class="blessing-options" id="blessing-options"></div></section>
   <section class="blessing-choice" id="reward-choice" hidden><strong>精英战胜利 · 选择一枚刻印（下一次冒险生效）</strong><div class="blessing-options" id="reward-options"></div></section>
-  <section class="session-panel" id="session-panel" aria-live="polite"><strong id="session-title">第 1 / 3 趟冒险</strong><span id="session-detail">本次获得的精英刻印会带入下一趟冒险。</span></section>
-  <div class="message" id="message" role="status" aria-live="polite">点击「开始遭遇」。开始前不会推进，暂停后战斗完全停止。</div>
-  <div class="actions"><button class="primary" id="start">开始遭遇</button><button id="pause" disabled>暂停</button></div>
+  <div class="message" id="message" role="status" aria-live="polite">点击「开始探索」。开始前不会推进，暂停后战斗完全停止。</div>
+  <div class="actions" id="actions"><button class="primary" id="start">开始探索</button><button id="pause" disabled>暂停</button></div>
   <div class="foot">三种敌人拥有不同移动、攻击距离、预警时间和伤害。自动侧闪并非无敌，躲避失败仍会受伤。</div>
 </main>
 <script type="module">
   import { DUNGEON_ROOMS } from './run.js';
-  import { createDungeonSession, startDungeonSession, advanceDungeonSession, chooseDungeonSessionBlessing, chooseDungeonSessionEliteReward, pauseDungeonSession, resumeDungeonSession, beginNextDungeonSessionRun } from './session.js';
+  import { createDungeonSession, startDungeonSession, advanceDungeonSession, chooseDungeonSessionBlessing, chooseDungeonSessionEliteReward, pauseDungeonSession, resumeDungeonSession, beginNextDungeonSessionRun, selectDungeonSessionWeapon } from './session.js';
   import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS } from './engine.js';
 
   const canvas = document.querySelector('#scene');
@@ -87,10 +87,18 @@
     rewardOptions: document.querySelector('#reward-options'),
     sessionTitle: document.querySelector('#session-title'),
     sessionDetail: document.querySelector('#session-detail'),
+    actions: document.querySelector('#actions'),
   };
   let session = createDungeonSession();
   let state = session.run;
-  let previous = 0;
+  const STEP = 1 / 60;
+  let previous = null;
+  let accumulated = 0;
+
+  function resetClock() {
+    previous = null;
+    accumulated = 0;
+  }
 
   function text(value, x, y, color = '#eee7d2', size = 11) {
     ctx.fillStyle = color;
@@ -169,11 +177,38 @@
     text('你', player.x, player.y - 20, '#f6e3ad', 10);
 
     if (state.phase === 'ready') text('等待出发', 160, 186, '#c2d0bb', 13);
-    if (state.phase === 'running' && state.combat.phase === 'won') text('穿过通道…', 160, 186, '#f2d28c', 16);
     if (state.phase === 'reward') text('精英战胜利', 160, 186, '#f2d28c', 16);
     if (state.phase === 'won') text('探索完成', 160, 186, '#f2d28c', 16);
     if (state.phase === 'lost') text('冒险者倒下', 160, 186, '#e39a85', 16);
     if (state.phase === 'paused') text('已暂停', 160, 186, '#f2d28c', 16);
+  }
+
+  function renderChoices(container, ids, catalog, select) {
+    const key = ids.join('|');
+    if (container.dataset.choiceKey === key) return;
+    container.dataset.choiceKey = key;
+    container.replaceChildren();
+    for (const id of ids) {
+      const entry = catalog[id];
+      const button = document.createElement('button');
+      const title = document.createElement('strong');
+      const detail = document.createElement('span');
+      button.dataset.choiceId = id;
+      title.textContent = entry.name;
+      detail.textContent = entry.description;
+      button.append(title, detail);
+      button.addEventListener('click', () => {
+        if (!select(session, id)) return;
+        state = session.run;
+        resetClock();
+        render();
+      });
+      container.append(button);
+    }
+  }
+
+  function setText(element, value) {
+    if (element.textContent !== value) element.textContent = value;
   }
 
   function render() {
@@ -193,96 +228,80 @@
     ui.enemyRole.textContent = `${ENEMY_TYPES[enemy.kind].name} · ${ENEMY_TYPES[enemy.kind].role}${enemy.enraged ? ' · 狂怒' : ''}`;
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
-    ui.message.textContent = state.log;
-    ui.sessionTitle.textContent = `第 ${session.runNumber} / ${session.runLimit} 趟冒险 · ${session.completedRuns} 趟完成`;
+    setText(ui.message, state.log);
+    setText(ui.sessionTitle, `第 ${session.runNumber} / ${session.runLimit} 趟冒险 · ${session.completedRuns} 趟完成`);
     const ownedRewards = session.awakenings.map(id => ELITE_REWARDS[id].name).join('、') || '尚无精英刻印';
-    ui.sessionDetail.textContent = `已收集：${ownedRewards}`;
-    ui.weapon.value = state.weaponKind;
-    ui.weapon.disabled = !['ready', 'won', 'lost'].includes(state.phase);
-    ui.start.disabled = !['ready', 'between-runs', 'failed', 'complete'].includes(session.phase);
-    ui.start.textContent = session.phase === 'ready' ? '开始探索' : session.phase === 'between-runs' ? '开始下一趟' : session.phase === 'complete' ? '开启新会话' : session.phase === 'failed' ? '重新挑战' : '探索中';
-    if (session.phase === 'complete') ui.sessionDetail.textContent = `三趟冒险完成！最终刻印：${ownedRewards}`;
-    if (session.phase === 'failed') ui.sessionDetail.textContent = `本趟冒险失败，已收集刻印仍保留在本次会话：${ownedRewards}`;
+    const sessionDetail = session.phase === 'complete'
+      ? `三趟冒险完成！最终刻印：${ownedRewards}。新会话将从零开始。`
+      : session.phase === 'failed'
+        ? `挑战失败；重新挑战从第一趟开始，保留刻印：${ownedRewards}`
+        : `已收集：${ownedRewards}`;
+    setText(ui.sessionDetail, sessionDetail);
+    ui.weapon.value = session.weaponKind;
+    ui.weapon.disabled = session.phase === 'active';
+    ui.start.disabled = session.phase === 'active';
+    setText(ui.start, session.phase === 'ready' ? '开始探索' : session.phase === 'between-runs' ? '开始下一趟' : session.phase === 'complete' ? '开启新会话' : session.phase === 'failed' ? '重新挑战' : '探索中');
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.blessingChoice.hidden = state.phase !== 'choice';
     ui.rewardChoice.hidden = state.phase !== 'reward';
-    ui.blessingOptions.replaceChildren();
-    if (state.phase === 'choice') {
-      for (const id of state.availableBlessings) {
-        const blessing = BLESSING_TYPES[id];
-        const button = document.createElement('button');
-        const title = document.createElement('strong');
-        const detail = document.createElement('span');
-        title.textContent = blessing.name;
-        detail.textContent = blessing.description;
-        button.append(title, detail);
-        button.addEventListener('click', () => { chooseDungeonSessionBlessing(session, id); state = session.run; render(); });
-        ui.blessingOptions.append(button);
-      }
-    }
-    ui.rewardOptions.replaceChildren();
-    if (state.phase === 'reward') {
-      for (const id of state.availableRewards) {
-        const reward = ELITE_REWARDS[id];
-        const button = document.createElement('button');
-        const title = document.createElement('strong');
-        const detail = document.createElement('span');
-        title.textContent = reward.name;
-        detail.textContent = reward.description;
-        button.append(title, detail);
-        button.addEventListener('click', () => { chooseDungeonSessionEliteReward(session, id); state = session.run; render(); });
-        ui.rewardOptions.append(button);
-      }
-    }
-    ui.pause.textContent = state.phase === 'paused' ? '继续' : '暂停';
+    ui.actions.hidden = state.phase === 'choice' || state.phase === 'reward';
+    renderChoices(ui.blessingOptions, state.phase === 'choice' ? state.availableBlessings : [], BLESSING_TYPES, chooseDungeonSessionBlessing);
+    renderChoices(ui.rewardOptions, state.phase === 'reward' ? state.availableRewards : [], ELITE_REWARDS, chooseDungeonSessionEliteReward);
+    setText(ui.pause, state.phase === 'paused' ? '继续' : '暂停');
     document.querySelector('.tag:last-child').textContent = `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`;
     document.querySelector('.intro').textContent = DUNGEON_ROOMS[state.roomIndex].description;
     draw();
   }
 
   function loop(now) {
-    const delta = previous ? Math.min((now - previous) / 1000, 0.1) : 0;
+    const delta = previous === null ? 0 : Math.max(0, Math.min((now - previous) / 1000, 0.1));
     previous = now;
-    advanceDungeonSession(session, delta);
-    state = session.run;
-    render();
+    let changed = false;
+    if (session.phase === 'active' && state.phase === 'running') {
+      accumulated += delta;
+      while (accumulated + 1e-9 >= STEP && state.phase === 'running' && session.phase === 'active') {
+        changed = advanceDungeonSession(session, STEP) || changed;
+        accumulated = Math.max(0, accumulated - STEP);
+      }
+    }
+    if (state.phase !== 'running' || session.phase !== 'active') accumulated = 0;
+    if (changed) render();
     requestAnimationFrame(loop);
   }
 
   ui.weapon.addEventListener('change', () => {
-    if (['ready', 'between-runs', 'failed', 'complete'].includes(session.phase)) {
-      session.weaponKind = ui.weapon.value;
-      if (session.phase === 'ready') {
-        session = createDungeonSession(session.seed, ui.weapon.value, { runLimit: session.runLimit, awakenings: session.awakenings });
-      }
-    }
+    selectDungeonSessionWeapon(session, ui.weapon.value);
     state = session.run;
     render();
   });
 
   ui.start.addEventListener('click', () => {
     if (session.phase === 'ready') {
-      session.weaponKind = ui.weapon.value;
       startDungeonSession(session);
     } else if (session.phase === 'between-runs') {
       beginNextDungeonSessionRun(session);
     } else if (session.phase === 'failed' || session.phase === 'complete') {
-      session = createDungeonSession(session.seed + session.runNumber, ui.weapon.value, { awakenings: session.awakenings });
+      session = createDungeonSession(state.seed + 1, session.weaponKind, {
+        runLimit: session.runLimit,
+        awakenings: session.phase === 'failed' ? session.awakenings : [],
+      });
       startDungeonSession(session);
     }
     state = session.run;
+    resetClock();
     render();
   });
 
   ui.pause.addEventListener('click', () => {
     if (state.phase === 'paused') resumeDungeonSession(session);
     else pauseDungeonSession(session);
+    resetClock();
     render();
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.phase === 'running') pauseDungeonSession(session);
-    previous = 0;
+    resetClock();
     render();
   });
 
