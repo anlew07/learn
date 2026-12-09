@@ -7,6 +7,7 @@ export default defineConfig({
     "dungeon-session-14.pw.js",
     "dungeon-first-screen.pw.js",
     "dungeon-mark-preview.pw.js",
+    "dungeon-lunge-feedback.pw.js",
   ],
   use: {
     ...base.use,
