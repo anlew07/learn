@@ -18,13 +18,13 @@ export async function verifyPages(directory, site, request = fetch) {
   const base = new URL(site);
   if (!base.pathname.endsWith("/")) base.pathname += "/";
   const paths = readdirSync(directory, { recursive: true })
-    .map(path => path.split(sep).join("/"))
-    .filter(path => Object.hasOwn(mimeTypes, extname(path)))
+    .map((path) => path.split(sep).join("/"))
+    .filter((path) => Object.hasOwn(mimeTypes, extname(path)))
     .sort();
   for (const entry of ["index.html", "experiments/dungeon-space-combat/index.html"]) {
     if (!paths.includes(entry)) throw new Error(`Missing build entry: ${entry}`);
   }
-  if (!paths.some(path => path.endsWith(".js"))) throw new Error("No JavaScript in build");
+  if (!paths.some((path) => path.endsWith(".js"))) throw new Error("No JavaScript in build");
 
   for (const path of paths) {
     const route = path.replace(/(^|\/)index\.html$/, "$1");
