@@ -7,12 +7,17 @@ function snapshot(combat) {
   const { player, enemy } = combat;
   return {
     player: { ...point(player), hp: player.hp, attacks: player.attacks, dodges: player.dodges },
-    enemy: { ...point(enemy), hp: enemy.hp, attacks: enemy.attacks, hits: enemy.hits, enraged: enemy.enraged },
+    enemy: {
+      ...point(enemy), hp: enemy.hp, attacks: enemy.attacks, hits: enemy.hits, enraged: enemy.enraged,
+      windingLunge: Boolean(enemy.lunge && enemy.windup > 0 && enemy.hp > 0),
+      lunges: enemy.lunges ?? 0,
+      lungeHits: enemy.lungeHits ?? 0,
+    },
   };
 }
 
 export function createCombatFeedback() {
-  return { combat: null, previous: null, effects: [] };
+  return { combat: null, previous: null, effects: [], lungeCue: null };
 }
 
 // Observe once per authoritative simulation tick; never mutate combat.
@@ -22,6 +27,7 @@ export function observeCombatFeedback(feedback, combat) {
     feedback.combat = combat;
     feedback.previous = next;
     feedback.effects = [];
+    feedback.lungeCue = null;
     return;
   }
   const previous = feedback.previous;
@@ -29,6 +35,23 @@ export function observeCombatFeedback(feedback, combat) {
   const at = combat.elapsed;
   const effects = feedback.effects.filter(effect => at - effect.at < effect.duration);
   const add = (kind, duration, details) => effects.push({ kind, at, duration, ...details });
+
+  // A resolved lunge and a windup cancelled by defeat are different facts.
+  // Keep the latest fact through the room-choice pause, not a wall-clock toast.
+  if (enemy.kind === 'chaser') {
+    if (next.enemy.lunges > previous.enemy.lunges) {
+      feedback.lungeCue = {
+        kind: next.enemy.lungeHits > previous.enemy.lungeHits ? 'hit' : 'miss',
+        hpLoss: Math.max(0, previous.player.hp - next.player.hp),
+        at,
+      };
+    } else if (previous.enemy.windingLunge && next.enemy.hp === 0
+      && next.player.attacks > previous.player.attacks && combat.phase === 'won') {
+      feedback.lungeCue = { kind: 'stopped', hpLoss: 0, at };
+    } else if (next.enemy.windingLunge && !previous.enemy.windingLunge) {
+      feedback.lungeCue = { kind: 'warning', hpLoss: 0, at };
+    }
+  }
 
   if (next.player.attacks > previous.player.attacks) {
     const combos = Object.values(BLESSING_COMBOS).filter(combo =>

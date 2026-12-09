@@ -1,4 +1,5 @@
 import { ROOM, ENEMY_TYPES, WEAPON_TYPES } from './engine.js';
+import { renderLungeCue } from './lunge-cue.js';
 
 const ROOMS = [
   { floor: '#29392f', tile: '#344439', seam: '#233129', wall: '#60745a', trim: '#91a37a' },
@@ -272,5 +273,6 @@ export function renderCombatScene(ctx, state, feedback, reducedMotion = false) {
     ctx.fillRect(66, 163, 188, 38);
     label(ctx, message, 160, 186, state.phase === 'lost' ? '#f2a995' : '#f6dda1', 16);
   }
+  renderLungeCue(ctx.canvas, combat, feedback);
   ctx.restore();
 }
