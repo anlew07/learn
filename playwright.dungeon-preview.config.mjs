@@ -3,7 +3,7 @@ import base from "./playwright.config.mjs";
 
 export default defineConfig({
   ...base,
-  testMatch: "dungeon-session-14.pw.js",
+  testMatch: ["dungeon-session-14.pw.js", "dungeon-first-screen.pw.js"],
   use: {
     ...base.use,
     baseURL: "http://127.0.0.1:4174/learn/",

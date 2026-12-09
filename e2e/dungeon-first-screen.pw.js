@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+
+const sizes = [
+  [320, 568],
+  [390, 844],
+  [430, 932],
+];
+
+// Measuring the element must not scroll it into view. Check the point a finger would hit.
+async function visibleCenter(locator, width, height) {
+  await expect(locator).toBeVisible();
+  const rect = await locator.boundingBox();
+  expect(rect).not.toBeNull();
+  expect(rect.x).toBeGreaterThanOrEqual(-0.5);
+  expect(rect.y).toBeGreaterThanOrEqual(-0.5);
+  expect(rect.x + rect.width).toBeLessThanOrEqual(width + 0.5);
+  expect(rect.y + rect.height).toBeLessThanOrEqual(height + 0.5);
+  const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  const hitTarget = (el, p) => el.contains(document.elementFromPoint(p.x, p.y));
+  expect(await locator.evaluate(hitTarget, point)).toBe(true);
+  return point;
+}
+
+for (const [width, height] of sizes) {
+  test(`first-screen actions at ${width}x${height}`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    await page.goto("./experiments/dungeon-space-combat/");
+    const start = page.locator("#start");
+    const recap = page.locator("#run-recap");
+    await expect(page.locator("main")).toHaveAttribute("data-phase", "ready");
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const { x, y } = await visibleCenter(start, width, height);
+    expect((await start.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    if (width === 320) {
+      await info.attach("departure", { body: await page.screenshot(), contentType: "image/png" });
+    }
+    await page.touchscreen.tap(x, y);
+    await expect(page.locator("main")).toHaveAttribute("data-phase", "running");
+
+    for (let run = 1; run <= 3; run++) {
+      for (let room = 0; room < 2; room++) {
+        await page.clock.runFor(12_000);
+        await page.locator("#blessing-options button").first().tap();
+      }
+      await page.clock.runFor(12_000);
+      if (run < 3) await page.locator("#reward-options button").first().tap();
+      // Inspect at the natural phase boundary, before touching the next button.
+      await visibleCenter(recap, width, height);
+      const cleared = recap.getByText(run === 3 ? "9/9" : "3/3", { exact: true });
+      await expect(cleared).toBeVisible();
+      if (run < 3) await start.tap();
+    }
+    if (width === 320) {
+      await info.attach("final-recap", { body: await page.screenshot(), contentType: "image/png" });
+    }
+  });
+}
