@@ -27,7 +27,6 @@
     .run-track [data-state="active"] small{color:#f0d49a;font-weight:800}
     .run-track [data-state="complete"] i{background:#8eb58b}
     .run-track [data-state="complete"] small{color:#b8d5ad}
-    .run-track [data-state="complete"] i{background:#8eb58b}
     .weapon-select[hidden]{display:none}
     .weapon-select{display:grid;gap:7px;border:1px solid #405442;background:#1b2a20;border-radius:8px;padding:8px;color:#c4cbbb;font-size:11px}
     .weapon-select-control{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;gap:8px}
@@ -129,6 +128,12 @@
   <header><div><div class="tag">三趟挑战 · 无存档试玩</div><h1>石径地牢</h1></div><div class="room-chip" id="room-progress">1 / 3 · 石径</div></header>
   <section class="session-panel" id="session-panel" aria-live="polite"><div class="session-copy"><strong id="session-title">第 1 / 3 趟冒险</strong><span id="session-detail">本次获得的精英刻印会带入下一趟冒险。</span></div><div class="run-track" id="run-track" aria-label="三趟冒险进度"><span data-run-step="1" data-state="active"><i></i><small>01</small></span><span data-run-step="2" data-state="next"><i></i><small>02</small></span><span data-run-step="3" data-state="next"><i></i><small>03</small></span></div></section>
   <p class="intro">三种武器各有攻击距离、伤害和速度；三类敌人也有不同的追击与攻击方式。</p>
+  <section class="run-recap" id="run-recap" hidden aria-labelledby="run-recap-title">
+    <div class="run-recap-head"><strong id="run-recap-title">上一趟战绩</strong><small id="run-recap-hint">本趟房间与战斗的实际结算</small></div>
+    <div class="run-recap-stats" id="run-recap-stats"></div>
+    <div class="run-recap-rooms" id="run-recap-rooms"></div>
+    <p class="run-recap-build" id="run-recap-build"></p>
+  </section>
   <section class="weapon-select" id="weapon-select" aria-label="武器选择">
     <div class="weapon-select-control">
       <label for="weapon">出发武器</label>
@@ -140,21 +145,16 @@
     </div>
     <div class="weapon-comparison" id="weapon-comparison" aria-label="三种武器基础属性对比"></div>
   </section>
+  <button class="primary" id="start">开始探索</button>
   <section class="stage"><canvas id="scene" width="320" height="360" aria-label="俯视角地牢战斗场景"></canvas></section>
   <section class="hud" aria-label="战斗状态">
     <div class="panel"><small>冒险者 · 短剑</small><strong id="player-hp">生命 30 / 30</strong><div class="bar"><i id="player-bar" style="width:100%"></i></div></div>
     <div class="panel"><small id="enemy-role">腐雾虫 · 远程牵制</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
   </section>
-  <section class="run-recap" id="run-recap" hidden aria-labelledby="run-recap-title">
-    <div class="run-recap-head"><strong id="run-recap-title">上一趟战绩</strong><small id="run-recap-hint">本趟房间与战斗的实际结算</small></div>
-    <div class="run-recap-stats" id="run-recap-stats"></div>
-    <div class="run-recap-rooms" id="run-recap-rooms"></div>
-    <p class="run-recap-build" id="run-recap-build"></p>
-  </section>
   <section class="blessing-choice" id="blessing-choice" hidden><strong>房间清理完成 · 选择战斗祝福</strong><span class="choice-hint">本趟后续房间立即生效</span><div class="blessing-options" id="blessing-options"></div></section>
   <section class="blessing-choice" id="reward-choice" hidden><strong>精英战胜利 · 选择一枚刻印</strong><span class="choice-hint">永久带入后续冒险，重复挑战也会生效</span><div class="blessing-options" id="reward-options"></div></section>
   <div class="message" id="message" role="status" aria-live="polite">点击「开始探索」。开始前不会推进，暂停后战斗完全停止。</div>
-  <div class="actions" id="actions"><button class="primary" id="start">开始探索</button><button id="pause" disabled>暂停</button></div>
+  <div class="actions" id="actions" hidden><button id="pause" disabled>暂停</button></div>
   <div class="foot">黄圈提示落点与蓄力进度；金色数字是对敌伤害，红色数字是受到伤害。侧闪不保证成功。</div>
 </main>
 <script type="module">
@@ -321,7 +321,6 @@
           number.textContent = value;
           row.append(caption, number);
           card.append(row);
-          card.append(row);
         }
         return card;
       });
@@ -365,6 +364,7 @@
         ? `挑战失败；重新挑战从第一趟开始，保留刻印：${ownedRewards}`
         : `已收集：${ownedRewards}`;
     setText(ui.sessionDetail, sessionDetail);
+    const recapWasHidden = ui.runRecap.hidden;
     renderDungeonRecap(ui, session);
     for (const step of ui.runTrack.querySelectorAll("[data-run-step]")) {
       const number = Number(step.dataset.runStep);
@@ -385,7 +385,7 @@
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.blessingChoice.hidden = state.phase !== 'choice';
     ui.rewardChoice.hidden = state.phase !== 'reward';
-    ui.actions.hidden = state.phase === 'choice' || state.phase === 'reward';
+    ui.actions.hidden = ui.pause.hidden || ui.pause.disabled;
     renderChoices(ui.blessingOptions, state.phase === 'choice' ? state.availableBlessings : [], BLESSING_TYPES, chooseDungeonSessionBlessing);
     renderChoices(ui.rewardOptions, state.phase === 'reward' ? state.availableRewards : [], ELITE_REWARDS, chooseDungeonSessionEliteReward);
     setText(ui.pause, state.phase === 'paused' ? '继续' : '暂停');
@@ -393,6 +393,7 @@
     setText(document.querySelector('.intro'), DUNGEON_ROOMS[state.roomIndex].description);
     observeCombatFeedback(feedback, state.combat);
     renderCombatScene(ctx, state, feedback, motionPreference.matches);
+    if (recapWasHidden && !ui.runRecap.hidden) window.scrollTo(0, 0);
   }
 
   function loop(now) {
