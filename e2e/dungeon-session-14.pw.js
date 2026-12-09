@@ -131,6 +131,8 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
   await tapVisible(page, page.locator("#start"));
   const activeStage = await page.locator(".stage").boundingBox();
   const activeCanvas = await page.locator("#scene").boundingBox();
+  const priorRuns = [];
+  const recapStat = label => page.locator("#run-recap-stats .run-recap-stat").filter({ has: page.getByText(label, { exact: true }) }).locator("strong");
 
   for (let round = 1; round <= 3; round += 1) {
     await expect(page.locator("#session-title")).toContainText("第 " + round + " / 3 趟冒险");
@@ -190,7 +192,8 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       await expect(page.locator("#run-recap")).toBeVisible();
       await expect(page.locator("#run-recap-title")).toHaveText("上一趟战绩");
       await expect(page.locator("#run-recap-rooms .run-recap-room")).toHaveCount(3);
-      await expect(page.locator("#run-recap-stats")).toContainText("造成伤害");
+      await expect(recapStat("房间")).toHaveText("3/3");
+      priorRuns.push(Number(await recapStat("造成伤害").innerText()));
       await expect(page.locator("#session-title")).toContainText(round + " 趟完成");
       await expect(page.locator("#run-track [data-run-step=\"" + round + "\"]")).toHaveAttribute("data-state", "complete");
       await expect(page.locator("#session-detail")).toContainText("破甲刻印");
@@ -214,7 +217,18 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
       await expect(page.locator("#session-title")).toContainText("3 趟完成");
       await expect(page.locator("#run-recap")).toBeVisible();
       await expect(page.locator("#run-recap-title")).toHaveText("本次挑战总结");
-      await expect(page.locator("#run-recap-rooms .run-recap-room")).toHaveCount(3);
+      await expect(recapStat("房间")).toHaveText("9/9");
+      const rows = page.locator("#run-recap-rooms .run-recap-room");
+      await expect(rows).toHaveCount(3);
+      const outputs = [];
+      for (const [i, weapon] of ["星纹法杖", "巡林长枪", "巡林长枪"].entries()) {
+        await expect(rows.nth(i)).toContainText(`第 ${i + 1} 趟 · ${weapon}`);
+        const match = (await rows.nth(i).innerText()).match(/输出 (\d+) · 承伤/);
+        expect(match).not.toBeNull();
+        outputs.push(Number(match[1]));
+      }
+      expect(outputs.slice(0, 2)).toEqual(priorRuns);
+      await expect(recapStat("造成伤害")).toHaveText(String(outputs.reduce((a, b) => a + b, 0)));
       await expect(page.locator("#start")).toBeVisible();
       await expect(page.locator("#pause")).toBeHidden();
       await expect(page.locator("#session-detail")).toContainText("三趟冒险完成");
@@ -223,6 +237,7 @@ test("three genuine adventures on " + viewport.width + "x" + viewport.height, as
     }
   }
   await tapVisible(page, page.locator("#start"));
+  await expect(page.locator("#run-recap")).toBeHidden();
   await expect(page.locator("#session-title")).toContainText("第 1 / 3 趟冒险");
   await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
   expect(await page.evaluate(() => window.dungeonStorageCalls)).toEqual([]);
