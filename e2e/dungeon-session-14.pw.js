@@ -41,7 +41,7 @@ async function tapVisible(page, locator) {
 
 // prettier-ignore
 for (const viewport of viewports) {
-  test("dungeon session mobile entry " + viewport.width + "x" + viewport.height, async ({ page }) => {
+  test("dungeon session mobile entry " + viewport.width + "x" + viewport.height, async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.setViewportSize(viewport);
@@ -53,7 +53,38 @@ for (const viewport of viewports) {
     expect(initialScene.width).toBeGreaterThan(viewport.width * 0.55);
     expect(initialScene.width).toBeLessThanOrEqual(viewport.width);
     await expect(page.locator("#session-detail")).toContainText("尚无精英刻印");
+    const weaponCards = page.locator("#weapon-comparison .weapon-card");
+    await expect(weaponCards).toHaveCount(3);
+    await expect(page.locator('#weapon-comparison [data-weapon-card="shortblade"] [data-stat="damage"] strong')).toHaveText("6");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="shortblade"] [data-stat="interval"] strong')).toHaveText("0.72s");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="shortblade"] [data-stat="reach"] strong')).toHaveText("46px");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="spear"] [data-stat="damage"] strong')).toHaveText("6");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="spear"] [data-stat="interval"] strong')).toHaveText("0.92s");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="spear"] [data-stat="reach"] strong')).toHaveText("72px");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="staff"] [data-stat="damage"] strong')).toHaveText("4");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="staff"] [data-stat="interval"] strong')).toHaveText("0.78s");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="staff"] [data-stat="reach"] strong')).toHaveText("104px");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="shortblade"]')).toHaveAttribute("data-selected", "true");
+    const cardBounds = await weaponCards.evaluateAll(cards => cards.map(card => {
+      const rect = card.getBoundingClientRect();
+      return { x: rect.x, right: rect.right, width: rect.width, height: rect.height };
+    }));
+    for (const rect of cardBounds) {
+      expect(rect.x).toBeGreaterThanOrEqual(-0.5);
+      expect(rect.right).toBeLessThanOrEqual(viewport.width + 0.5);
+      expect(rect.width).toBeGreaterThan(80);
+      expect(rect.height).toBeLessThan(100);
+    }
+    if (viewport.width === 390) {
+      await testInfo.attach("weapon-selection-comparison", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    }
     await page.locator("#weapon").selectOption("staff");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="staff"]')).toHaveAttribute("data-selected", "true");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="shortblade"]')).toHaveAttribute("data-selected", "false");
+    await expect(page.locator('#weapon-comparison [data-weapon-card="staff"] .weapon-card-role')).toHaveText("远程法术 · 已选");
     await tapVisible(page, page.locator("#start"));
     await expect(page.locator("#pause")).toBeEnabled();
     await expect(page.locator("#pause")).toBeVisible();
