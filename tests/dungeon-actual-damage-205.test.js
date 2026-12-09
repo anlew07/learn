@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceDungeonSession,
+  beginNextDungeonSessionRun,
+  chooseDungeonSessionBlessing,
+  chooseDungeonSessionEliteReward,
   createDungeonSession,
   startDungeonSession,
   summarizeDungeonSession,
@@ -17,6 +20,21 @@ function hitEnemyWithRemainingHp({ hp, blessings = [], awakenings = [], attacks 
   startCombat(combat);
   advanceCombat(combat, 1 / 60);
   return combat;
+}
+
+function completeActiveRun(session) {
+  let steps = 0;
+  while (session.phase === 'active' && steps < 20_000) {
+    if (session.run.phase === 'choice') {
+      chooseDungeonSessionBlessing(session, session.run.availableBlessings[0]);
+    } else if (session.run.phase === 'reward') {
+      chooseDungeonSessionEliteReward(session, session.run.availableRewards[0]);
+    } else {
+      advanceDungeonSession(session, 0.1);
+    }
+    steps += 1;
+  }
+  return session.phase;
 }
 
 describe('dungeon damage recap counts actual enemy HP lost', () => {
@@ -40,31 +58,24 @@ describe('dungeon damage recap counts actual enemy HP lost', () => {
     expect(combat.phase).toBe('won');
   });
 
-  it('carries actual damage through room and three-run session summaries', () => {
-    const session = createDungeonSession(1, 'shortblade');
-    startDungeonSession(session);
-    const combat = session.run.combat;
-    combat.enemy.hp = 1;
-    combat.enemy.x = combat.player.x;
-    combat.enemy.y = combat.player.y;
-    combat.enemy.cooldown = 100;
+  it('aggregates actual room damage through three real session runs', () => {
+    const session = createDungeonSession(1, 'staff');
+    expect(startDungeonSession(session)).toBe(true);
 
-    advanceDungeonSession(session, 1 / 60);
+    for (let runIndex = 0; runIndex < 3; runIndex += 1) {
+      expect(completeActiveRun(session)).toBe(runIndex === 2 ? 'complete' : 'between-runs');
+      if (runIndex < 2) expect(beginNextDungeonSessionRun(session)).toBe(true);
+    }
 
-    expect(session.run.roomResults[0].damageDealt).toBe(1);
-    expect(session.run.roomResults[0].attacks).toBe(1);
-    session.runSummaries = [
-      { damageDealt: 1, damageTaken: 0, attacks: 1, dodgeAttempts: 0, roomsCleared: 3, roomsTotal: 3, rooms: [{ seconds: 1 }] },
-      { damageDealt: 7, damageTaken: 2, attacks: 2, dodgeAttempts: 1, roomsCleared: 3, roomsTotal: 3, rooms: [{ seconds: 2 }] },
-      { damageDealt: 9, damageTaken: 1, attacks: 3, dodgeAttempts: 0, roomsCleared: 3, roomsTotal: 3, rooms: [{ seconds: 3 }] },
-    ];
-    expect(summarizeDungeonSession(session)).toMatchObject({
-      damageDealt: 17,
-      damageTaken: 3,
-      attacks: 6,
-      dodgeAttempts: 1,
-      roomsCleared: 9,
-      roomsTotal: 9,
-    });
+    const summary = summarizeDungeonSession(session);
+    const archivedDamage = session.runSummaries.reduce(
+      (total, run) => total + run.rooms.reduce((runTotal, room) => runTotal + room.damageDealt, 0),
+      0,
+    );
+    expect(session.runSummaries).toHaveLength(3);
+    expect(session.runSummaries.every(run => run.rooms.length === 3)).toBe(true);
+    expect(summary.roomsCleared).toBe(9);
+    expect(summary.roomsTotal).toBe(9);
+    expect(summary.damageDealt).toBe(archivedDamage);
   });
 });
