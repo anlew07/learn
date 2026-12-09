@@ -174,7 +174,7 @@ export function createCombat(seed = 1, enemyKind = 'spitter', weaponKind = 'shor
       enraged: false,
       x: 160, y: 92, hp: type.maxHp, maxHp: type.maxHp,
       cooldown: 0.55, windup: 0, windupElapsed: 0, dodgeAttempted: false, dodgeDirection: null, targetX: 160, targetY: 278,
-      attacks: 0, damage: 0, hits: 0, lunge: null, lunges: 0, lungeHits: 0,
+      attacks: 0, damage: 0, hits: 0, lunge: null, lungeAttempts: 0, lunges: 0, lungeHits: 0,
     },
     log: `你进入了房间。遭遇：${type.name}（${type.role}）。`,
   };
@@ -340,6 +340,7 @@ function tick(state, dt) {
       enemy.targetX = type.attackMode === 'melee' ? enemy.x : player.x;
       enemy.targetY = type.attackMode === 'melee' ? enemy.y : player.y;
       if (canLunge) {
+        enemy.lungeAttempts += 1;
         enemy.lunge = { x: enemy.x, y: enemy.y };
         const fraction = Math.min(1, type.lungeDistance / currentDistance);
         const destination = { x: enemy.x + (player.x - enemy.x) * fraction, y: enemy.y + (player.y - enemy.y) * fraction };
