@@ -33,18 +33,18 @@ export function createDungeonSession(seed = 1, weaponKind = 'shortblade', option
     run,
     completedRuns: 0,
     runSummaries: [],
-    get lastRunSummary() {
-      return this.runSummaries.at(-1) ?? null;
-    },
+    lastRunSummary: null,
   };
 }
 
 function archiveRun(session) {
-  session.runSummaries.push({
+  const summary = {
     ...summarizeDungeonRun(session.run),
     runNumber: session.runNumber,
     weaponKind: session.run.weaponKind,
-  });
+  };
+  session.runSummaries.push(summary);
+  session.lastRunSummary = summary;
 }
 
 export function summarizeDungeonSession(session) {
