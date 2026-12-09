@@ -74,8 +74,42 @@ jobs:
       contents: read
       pages: write
       id-token: write
+    outputs:
+      site: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/configure-pages@v5
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify-public:
+    name: Verify public HTML, JS and CSS against the Pages artifact
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages-archive
+      - name: Read the deployed artifact and check the public directory routes
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.site }}
+        run: |
+          release="$RUNNER_TEMP/pages-content"
+          mkdir -p "$release"
+          tar -xf "$RUNNER_TEMP/pages-archive/artifact.tar" -C "$release"
+          for attempt in 1 2 3 4 5 6; do
+            if node scripts/verify-pages.mjs "$release" "$SITE_URL"; then exit 0; fi
+            if [ "$attempt" -lt 6 ]; then sleep 10; fi
+          done
+          exit 1
