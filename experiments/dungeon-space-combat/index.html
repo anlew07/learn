@@ -97,7 +97,7 @@
       .weapon-select-control{grid-template-columns:58px minmax(0,1fr);gap:6px}
       .weapon-comparison{gap:4px}
       .weapon-card{padding:6px 5px}
-      .weapon-card-head strong{font-size:9px}
+      .weapon-card-head strong{font-size:9px;line-height:1.25}
       .weapon-card-role,.weapon-card-stat{font-size:8px}
       .weapon-card-stat strong{font-size:9px}
       .blessing-options{gap:6px}
@@ -152,7 +152,7 @@
     <div class="panel"><small id="enemy-role">腐雾虫 · 远程牵制</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
   </section>
   <section class="blessing-choice" id="blessing-choice" hidden><strong>房间清理完成 · 选择战斗祝福</strong><span class="choice-hint">本趟后续房间立即生效</span><div class="blessing-options" id="blessing-options"></div></section>
-  <section class="blessing-choice" id="reward-choice" hidden><strong>精英战胜利 · 选择一枚刻印</strong><span class="choice-hint">永久带入后续冒险，重复挑战也会生效</span><div class="blessing-options" id="reward-options"></div></section>
+  <section class="blessing-choice" id="reward-choice" hidden><strong>精英战胜利 · 选择一枚刻印</strong><span class="choice-hint">按当前武器预览下趟首房。失败重试保留刻印；刷新或开启新会话清空。</span><div class="blessing-options" id="reward-options"></div></section>
   <div class="message" id="message" role="status" aria-live="polite">点击「开始探索」。开始前不会推进，暂停后战斗完全停止。</div>
   <div class="actions" id="actions" hidden><button id="pause" disabled>暂停</button></div>
   <div class="foot">黄圈提示落点与蓄力进度；金色数字是对敌伤害，红色数字是受到伤害。侧闪不保证成功。</div>
@@ -160,7 +160,8 @@
 <script type="module">
   import { DUNGEON_ROOMS } from './run.js';
   import { createDungeonSession, startDungeonSession, advanceDungeonSession, chooseDungeonSessionBlessing, chooseDungeonSessionEliteReward, pauseDungeonSession, resumeDungeonSession, beginNextDungeonSessionRun, selectDungeonSessionWeapon } from './session.js';
-  import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS, getCombatBuildStats } from './engine.js';
+  import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS } from './engine.js';
+  import { previewDungeonChoice } from './choice-preview.js';
 
   import { createCombatFeedback, observeCombatFeedback } from './combat-feedback.js';
   import { renderCombatScene } from './combat-scene.js';
@@ -238,18 +239,7 @@
       detail.textContent = entry.description;
       copy.append(kicker, title, detail);
       button.append(icon, copy);
-      const currentPlayer = state.combat.player;
-      const candidatePlayer = {
-        ...currentPlayer,
-        blessings: catalog === BLESSING_TYPES
-          ? [...currentPlayer.blessings, id]
-          : currentPlayer.blessings,
-        awakenings: catalog === ELITE_REWARDS
-          ? [...currentPlayer.awakenings, id]
-          : currentPlayer.awakenings,
-      };
-      const currentStats = getCombatBuildStats(currentPlayer);
-      const nextStats = getCombatBuildStats(candidatePlayer);
+      const { currentStats, nextStats } = previewDungeonChoice(state, id);
       const changes = [];
       if (currentStats.damage !== nextStats.damage) {
         changes.push(`伤害 ${currentStats.damage} → ${nextStats.damage}`);
