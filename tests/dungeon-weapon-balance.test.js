@@ -19,6 +19,13 @@ describe('three-run weapon role balance', () => {
     const rows = simulateWeaponBalance(8);
     expect(rows).toHaveLength(192);
     expect(rows.every(row => row.outcome === 'complete')).toBe(true);
+    for (const row of rows) {
+      expect(row.rooms).toHaveLength(9);
+      for (const room of row.rooms) {
+        expect(room.damageDealt).toBeGreaterThanOrEqual(0);
+        expect(room.damageDealt).toBeLessThanOrEqual(room.enemy === 'spitter' ? 24 : room.enemy === 'chaser' ? 28 : 42);
+      }
+    }
     const summary = summarizeWeaponBalance(rows);
     const shortblade = summary.find(row => row.weapon === 'shortblade');
     const spear = summary.find(row => row.weapon === 'spear');

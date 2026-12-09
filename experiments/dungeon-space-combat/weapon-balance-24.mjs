@@ -45,6 +45,7 @@ export function simulateWeaponBalance(seedCount = 40) {
                   enemy: combat.enemy.kind,
                   result: combat.phase,
                   seconds: combat.elapsed,
+                  damageDealt: combat.player.damage,
                   damageTaken: combat.enemy.damage,
                   enemyHits: combat.enemy.hits,
                   hpRemaining: combat.player.hp,
@@ -91,6 +92,7 @@ export function simulateWeaponBalance(seedCount = 40) {
 function sessionMetrics(session) {
   return {
     seconds: session.rooms.reduce((sum, room) => sum + room.seconds, 0),
+    damageDealt: session.rooms.reduce((sum, room) => sum + room.damageDealt, 0),
     damageTaken: session.rooms.reduce((sum, room) => sum + room.damageTaken, 0),
     minHp: Math.min(...session.rooms.map(room => room.hpRemaining)),
   };
@@ -114,6 +116,7 @@ export function summarizeWeaponBalance(rows) {
       sessions: sessions.length,
       completed: sessions.filter(session => session.outcome === 'complete').length,
       avgRoomSeconds: Number((rooms.reduce((sum, room) => sum + room.seconds, 0) / rooms.length).toFixed(2)),
+      avgDamageDealt: Number((rooms.reduce((sum, room) => sum + room.damageDealt, 0) / rooms.length).toFixed(2)),
       avgDamageTaken: Number((rooms.reduce((sum, room) => sum + room.damageTaken, 0) / rooms.length).toFixed(2)),
       avgEnemyHits: Number((rooms.reduce((sum, room) => sum + room.enemyHits, 0) / rooms.length).toFixed(3)),
       minHp: Math.min(...rooms.map(room => room.hpRemaining)),
