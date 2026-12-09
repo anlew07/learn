@@ -290,12 +290,13 @@ function tick(state, dt) {
 
   const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
   if (player.cooldown === 0 && distance <= attackReach) {
+    const damageApplied = Math.min(attackDamage, enemy.hp);
     enemy.hp = Math.max(0, enemy.hp - attackDamage);
     const enteredEnrage = enemy.kind === 'brute' && !enemy.enraged && enemy.hp <= enemy.maxHp * 0.5;
     if (enteredEnrage) enemy.enraged = true;
     player.cooldown = attackInterval;
     player.attacks += 1;
-    player.damage += attackDamage;
+    player.damage += damageApplied;
     const attackLog = comboBonus > 0
       ? `${comboNames}触发！${weapon.name}造成 ${attackDamage} 点伤害。`
       : `${weapon.name}命中${type.name}，造成 ${attackDamage} 点伤害。`;
