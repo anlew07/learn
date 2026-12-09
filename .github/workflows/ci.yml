@@ -57,6 +57,8 @@ jobs:
         run: npm run dungeon:matchups
       - name: Report dungeon weapon, enemy and build matchups
         run: npm run dungeon:builds
+      - name: Verify weapon roles across paired three-run sessions
+        run: npm run dungeon:weapon-balance
 
   mobile-e2e:
     name: Mobile E2E (shard ${{ matrix.shard }}/4)

@@ -43,7 +43,7 @@ export const WEAPON_TYPES = Object.freeze({
   }),
   spear: Object.freeze({
     id: 'spear', name: '巡林长枪', role: '长距离突刺',
-    damage: 5, reach: 72, preferredRange: 56, interval: 0.92, color: '#8fb8a0',
+    damage: 6, reach: 72, preferredRange: 56, interval: 0.92, color: '#8fb8a0',
   }),
   staff: Object.freeze({
     id: 'staff', name: '星纹法杖', role: '远程法术',
