@@ -27,6 +27,7 @@
     .run-track [data-state="active"] small{color:#f0d49a;font-weight:800}
     .run-track [data-state="complete"] i{background:#8eb58b}
     .run-track [data-state="complete"] small{color:#b8d5ad}
+    .run-track [data-state="complete"] i{background:#8eb58b}
     .weapon-select[hidden]{display:none}
     .weapon-select{display:grid;gap:7px;border:1px solid #405442;background:#1b2a20;border-radius:8px;padding:8px;color:#c4cbbb;font-size:11px}
     .weapon-select-control{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;gap:8px}
@@ -144,8 +145,8 @@
     <div class="panel"><small>冒险者 · 短剑</small><strong id="player-hp">生命 30 / 30</strong><div class="bar"><i id="player-bar" style="width:100%"></i></div></div>
     <div class="panel"><small id="enemy-role">腐雾虫 · 远程牵制</small><strong id="enemy-hp">生命 24 / 24</strong><div class="bar enemy"><i id="enemy-bar" style="width:100%"></i></div></div>
   </section>
-  <section class="run-recap" id="run-recap" hidden aria-label="本趟冒险战绩">
-    <div class="run-recap-head"><strong id="run-recap-title">上一趟战绩</strong><small>本趟房间与战斗的实际结算</small></div>
+  <section class="run-recap" id="run-recap" hidden aria-labelledby="run-recap-title">
+    <div class="run-recap-head"><strong id="run-recap-title">上一趟战绩</strong><small id="run-recap-hint">本趟房间与战斗的实际结算</small></div>
     <div class="run-recap-stats" id="run-recap-stats"></div>
     <div class="run-recap-rooms" id="run-recap-rooms"></div>
     <p class="run-recap-build" id="run-recap-build"></p>
@@ -163,6 +164,7 @@
 
   import { createCombatFeedback, observeCombatFeedback } from './combat-feedback.js';
   import { renderCombatScene } from './combat-scene.js';
+  import { renderDungeonRecap } from './recap-view.js';
 
   const canvas = document.querySelector('#scene');
   const ctx = canvas.getContext('2d');
@@ -191,6 +193,7 @@
     runTrack: document.querySelector('#run-track'),
     runRecap: document.querySelector('#run-recap'),
     runRecapTitle: document.querySelector('#run-recap-title'),
+    runRecapHint: document.querySelector('#run-recap-hint'),
     runRecapStats: document.querySelector('#run-recap-stats'),
     runRecapRooms: document.querySelector('#run-recap-rooms'),
     runRecapBuild: document.querySelector('#run-recap-build'),
@@ -318,6 +321,7 @@
           number.textContent = value;
           row.append(caption, number);
           card.append(row);
+          card.append(row);
         }
         return card;
       });
@@ -361,43 +365,7 @@
         ? `挑战失败；重新挑战从第一趟开始，保留刻印：${ownedRewards}`
         : `已收集：${ownedRewards}`;
     setText(ui.sessionDetail, sessionDetail);
-    const recap = session.lastRunSummary;
-    const showRecap = recap && ['between-runs', 'complete', 'failed'].includes(session.phase);
-    ui.runRecap.hidden = !showRecap;
-    if (showRecap) {
-      setText(ui.runRecapTitle, session.phase === 'failed' ? '本趟冒险记录' : session.phase === 'complete' ? '本次挑战总结' : '上一趟战绩');
-      const stats = [
-        ['房间', `${recap.roomsCleared}/${recap.roomsTotal}`],
-        ['造成伤害', recap.damageDealt],
-        ['承受伤害', recap.damageTaken],
-        ['攻击次数', recap.attacks],
-        ['侧闪尝试', recap.dodgeAttempts],
-        ['战斗用时', `${recap.elapsedSeconds.toFixed(1)}秒`],
-      ];
-      ui.runRecapStats.replaceChildren(...stats.map(([label, value]) => {
-        const item = document.createElement('div');
-        const number = document.createElement('strong');
-        const caption = document.createElement('small');
-        item.className = 'run-recap-stat';
-        number.textContent = value;
-        caption.textContent = label;
-        item.append(number, caption);
-        return item;
-      }));
-      ui.runRecapRooms.replaceChildren(...recap.rooms.map(room => {
-        const row = document.createElement('div');
-        const name = document.createElement('span');
-        const detail = document.createElement('span');
-        row.className = 'run-recap-room';
-        name.textContent = `${room.roomIndex + 1}. ${room.roomName} · ${room.enemyName}`;
-        detail.textContent = `${room.result === 'won' ? '清除' : '失败'} · 输出 ${room.damageDealt} · 承伤 ${room.damageTaken} · 余命 ${room.remainingHp}`;
-        row.append(name, detail);
-        return row;
-      }));
-      const blessingNames = recap.blessings.map(id => BLESSING_TYPES[id].name).join('、') || '无';
-      const rewardNames = recap.awakenings.map(id => ELITE_REWARDS[id].name).join('、') || '无';
-      setText(ui.runRecapBuild, `本趟祝福：${blessingNames} · 已有刻印：${rewardNames}`);
-    }
+    renderDungeonRecap(ui, session);
     for (const step of ui.runTrack.querySelectorAll("[data-run-step]")) {
       const number = Number(step.dataset.runStep);
       const complete = number <= session.completedRuns || session.phase === "complete";
