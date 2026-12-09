@@ -125,7 +125,9 @@ describe('enemy combat roles', () => {
 describe('weapon loadouts', () => {
   it('provides three distinct damage, reach and attack-speed tradeoffs', () => {
     expect(Object.keys(WEAPON_TYPES)).toEqual(['shortblade', 'spear', 'staff']);
-    expect(WEAPON_TYPES.shortblade.damage).toBeGreaterThan(WEAPON_TYPES.spear.damage);
+    expect(WEAPON_TYPES.shortblade.damage).toBe(WEAPON_TYPES.spear.damage);
+    expect(WEAPON_TYPES.spear.damage).toBeGreaterThan(WEAPON_TYPES.staff.damage);
+    expect(WEAPON_TYPES.shortblade.interval).toBeLessThan(WEAPON_TYPES.spear.interval);
     expect(WEAPON_TYPES.spear.reach).toBeGreaterThan(WEAPON_TYPES.shortblade.reach);
     expect(WEAPON_TYPES.staff.reach).toBeGreaterThan(WEAPON_TYPES.spear.reach);
     expect(WEAPON_TYPES.staff.interval).toBeLessThan(WEAPON_TYPES.spear.interval);
@@ -147,7 +149,7 @@ describe('weapon loadouts', () => {
 
   it.each([
     ['shortblade', 40, 6],
-    ['spear', 60, 5],
+    ['spear', 60, 6],
     ['staff', 90, 4],
   ])('%s deals its configured damage at its effective range', (weaponKind, distance, damage) => {
     const combat = createCombat(11, 'spitter', weaponKind);

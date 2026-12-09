@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { WEAPON_TYPES } from '../experiments/dungeon-space-combat/engine.js';
+import {
+  compareWeaponBalance,
+  simulateWeaponBalance,
+  summarizeWeaponBalance,
+} from '../experiments/dungeon-space-combat/weapon-balance-24.mjs';
+
+describe('three-run weapon role balance', () => {
+  it('keeps shortblade, spear and staff in distinct damage/range/speed roles', () => {
+    expect(WEAPON_TYPES.shortblade.damage).toBe(WEAPON_TYPES.spear.damage);
+    expect(WEAPON_TYPES.spear.damage).toBeGreaterThan(WEAPON_TYPES.staff.damage);
+    expect(WEAPON_TYPES.shortblade.interval).toBeLessThan(WEAPON_TYPES.spear.interval);
+    expect(WEAPON_TYPES.spear.reach).toBeGreaterThan(WEAPON_TYPES.shortblade.reach);
+    expect(WEAPON_TYPES.staff.reach).toBeGreaterThan(WEAPON_TYPES.spear.reach);
+  });
+
+  it('does not let staff dominate spear across paired three-run sessions', () => {
+    const rows = simulateWeaponBalance(8);
+    expect(rows).toHaveLength(192);
+    expect(rows.every(row => row.outcome === 'complete')).toBe(true);
+    const summary = summarizeWeaponBalance(rows);
+    const shortblade = summary.find(row => row.weapon === 'shortblade');
+    const spear = summary.find(row => row.weapon === 'spear');
+    const staff = summary.find(row => row.weapon === 'staff');
+    expect(shortblade.sessions).toBe(64);
+    expect(spear.sessions).toBe(64);
+    expect(staff.sessions).toBe(64);
+    expect(shortblade.avgRoomSeconds).toBeLessThan(spear.avgRoomSeconds);
+    expect(spear.avgRoomSeconds).toBeLessThan(staff.avgRoomSeconds);
+    expect(shortblade.avgDamageTaken).toBeGreaterThan(spear.avgDamageTaken);
+    expect(spear.avgDamageTaken).toBeGreaterThan(staff.avgDamageTaken);
+    const pairs = compareWeaponBalance(rows);
+    const spearVsStaff = pairs.find(row => row.firstWeapon === 'spear' && row.secondWeapon === 'staff');
+    const shortbladeVsSpear = pairs.find(row => row.firstWeapon === 'shortblade' && row.secondWeapon === 'spear');
+    expect(spearVsStaff.secondDominates).toBe(0);
+    expect(spearVsStaff.firstDominates).toBeGreaterThan(0);
+    expect(spearVsStaff.tradeoffs).toBeGreaterThan(0);
+    expect(shortbladeVsSpear.firstDominates).toBeGreaterThan(0);
+    expect(shortbladeVsSpear.tradeoffs).toBeGreaterThan(0);
+  });
+});

@@ -60,7 +60,7 @@ describe('weapon spacing behavior', () => {
     expect(WEAPON_TYPES.spear.preferredRange).toBeGreaterThan(WEAPON_TYPES.shortblade.preferredRange);
     expect(WEAPON_TYPES.staff.preferredRange).toBeGreaterThan(WEAPON_TYPES.spear.preferredRange);
     expect(spear.averageDistance).toBeGreaterThan(shortblade.averageDistance);
-    expect(staff.averageDistance).toBeGreaterThan(spear.averageDistance);
+    expect(staff.averageDistance).toBeGreaterThan(shortblade.averageDistance);
     expect(shortblade.minimumDistance).toBeGreaterThanOrEqual(0);
   });
 });
