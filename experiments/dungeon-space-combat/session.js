@@ -6,9 +6,9 @@ import {
   pauseDungeonRun,
   resumeDungeonRun,
   startDungeonRun,
+  summarizeDungeonRun,
 } from './run.js';
 import { WEAPON_TYPES } from './engine.js';
-import { summarizeDungeonRun } from './run.js';
 
 export const DEFAULT_SESSION_RUN_LIMIT = 3;
 
@@ -32,7 +32,35 @@ export function createDungeonSession(seed = 1, weaponKind = 'shortblade', option
     awakenings,
     run,
     completedRuns: 0,
+    runSummaries: [],
     lastRunSummary: null,
+  };
+}
+
+function archiveRun(session) {
+  const summary = {
+    ...summarizeDungeonRun(session.run),
+    runNumber: session.runNumber,
+    weaponKind: session.run.weaponKind,
+  };
+  session.runSummaries.push(summary);
+  session.lastRunSummary = summary;
+}
+
+export function summarizeDungeonSession(session) {
+  const runs = session.runSummaries;
+  const sum = key => runs.reduce((total, run) => total + run[key], 0);
+  // Add recorded room durations before rounding, not already-rounded run totals.
+  const centiseconds = runs.reduce((total, run) =>
+    total + run.rooms.reduce((ticks, room) => ticks + Math.round(room.seconds * 100), 0), 0);
+  return {
+    roomsCleared: sum('roomsCleared'),
+    roomsTotal: sum('roomsTotal'),
+    damageDealt: sum('damageDealt'),
+    damageTaken: sum('damageTaken'),
+    attacks: sum('attacks'),
+    dodgeAttempts: sum('dodgeAttempts'),
+    elapsedSeconds: Math.round(centiseconds / 10) / 10,
   };
 }
 
@@ -81,7 +109,7 @@ export function resumeDungeonSession(session) {
 export function finishDungeonSessionRun(session) {
   if (session.phase !== 'active' || session.run.phase !== 'won') return false;
   session.awakenings = uniqueRewards([...session.awakenings, ...session.run.awakenings]);
-  session.lastRunSummary = summarizeDungeonRun(session.run);
+  archiveRun(session);
   session.completedRuns += 1;
   session.phase = session.completedRuns >= session.runLimit ? 'complete' : 'between-runs';
   return true;
@@ -103,7 +131,7 @@ export function beginNextDungeonSessionRun(session, seedOffset = 1) {
 
 export function failDungeonSessionRun(session) {
   if (session.phase !== 'active' || session.run.phase !== 'lost') return false;
-  session.lastRunSummary = summarizeDungeonRun(session.run);
+  archiveRun(session);
   session.phase = 'failed';
   return true;
 }
