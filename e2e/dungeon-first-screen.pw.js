@@ -6,22 +6,23 @@ const sizes = [
   [430, 932],
 ];
 
-// Measuring the element must not scroll it into view. Test the same point a finger would hit.
+// Measuring the element must not scroll it into view. Check the point a finger would hit.
 async function visibleCenter(locator, width, height) {
   await expect(locator).toBeVisible();
   const rect = await locator.boundingBox();
+  expect(rect).not.toBeNull();
   expect(rect.x).toBeGreaterThanOrEqual(-0.5);
   expect(rect.y).toBeGreaterThanOrEqual(-0.5);
   expect(rect.x + rect.width).toBeLessThanOrEqual(width + 0.5);
   expect(rect.y + rect.height).toBeLessThanOrEqual(height + 0.5);
   const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  const hit = await locator.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point);
-  expect(hit).toBe(true);
+  const hitTarget = (el, p) => el.contains(document.elementFromPoint(p.x, p.y));
+  expect(await locator.evaluate(hitTarget, point)).toBe(true);
   return point;
 }
 
 for (const [width, height] of sizes) {
-  test(`first-screen departure and settled results at ${width}x${height}`, async ({ page }, info) => {
+  test(`first-screen actions at ${width}x${height}`, async ({ page }, info) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.clock.install();
@@ -45,9 +46,10 @@ for (const [width, height] of sizes) {
       }
       await page.clock.runFor(12_000);
       if (run < 3) await page.locator("#reward-options button").first().tap();
-      // Inspect directly at the natural phase boundary, before touching the next button.
+      // Inspect at the natural phase boundary, before touching the next button.
       await visibleCenter(recap, width, height);
-      await expect(recap.getByText(run === 3 ? "9/9" : "3/3", { exact: true })).toBeVisible();
+      const cleared = recap.getByText(run === 3 ? "9/9" : "3/3", { exact: true });
+      await expect(cleared).toBeVisible();
       if (run < 3) await start.tap();
     }
     if (width === 320) {
