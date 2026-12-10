@@ -51,7 +51,7 @@ export function simulateWeaponBalance(seedCount = 40) {
                   enemyHits: combat.enemy.hits,
                   lungeAttempts: combat.enemy.lungeAttempts,
                   lungeHits: combat.enemy.lungeHits,
-                  lungeAvoided: combat.enemy.lungeAttempts - combat.enemy.lungeHits,
+                  lungeAvoided: combat.enemy.lunges - combat.enemy.lungeHits,
                   lungeMisses: combat.enemy.lunges - combat.enemy.lungeHits,
                   lungeInterrupted: combat.phase === 'won' ? combat.enemy.lungeAttempts - combat.enemy.lunges : 0,
                   lungeUnresolved: combat.phase !== 'won' ? combat.enemy.lungeAttempts - combat.enemy.lunges : 0,
