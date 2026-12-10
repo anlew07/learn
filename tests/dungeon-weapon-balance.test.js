@@ -22,6 +22,13 @@ describe('three-run weapon role balance', () => {
     for (const row of rows) {
       expect(row.rooms).toHaveLength(9);
       for (const room of row.rooms) {
+        expect(room.enemyHits).toBeLessThanOrEqual(room.enemyAttacks);
+        expect(room.lungeHits).toBeLessThanOrEqual(room.lungeAttempts);
+        expect(room.lungeAvoided).toBe(room.lungeAttempts - room.lungeHits);
+        expect(room.lungeAttempts).toBe(room.lungeHits + room.lungeMisses + room.lungeInterrupted + room.lungeUnresolved);
+        expect(room.lungeUnresolved).toBe(0);
+        expect(room.lungeInterrupted).toBeGreaterThanOrEqual(0);
+        expect(room.lungeMisses).toBeGreaterThanOrEqual(0);
         expect(room.damageDealt).toBeGreaterThanOrEqual(0);
         expect(room.damageDealt).toBeLessThanOrEqual(room.enemy === 'spitter' ? 24 : room.enemy === 'chaser' ? 28 : 42);
       }
