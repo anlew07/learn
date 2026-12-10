@@ -52,6 +52,9 @@ export function simulateWeaponBalance(seedCount = 40) {
                   lungeAttempts: combat.enemy.lungeAttempts,
                   lungeHits: combat.enemy.lungeHits,
                   lungeAvoided: combat.enemy.lungeAttempts - combat.enemy.lungeHits,
+                  lungeMisses: combat.enemy.lunges - combat.enemy.lungeHits,
+                  lungeInterrupted: combat.phase === 'won' ? combat.enemy.lungeAttempts - combat.enemy.lunges : 0,
+                  lungeUnresolved: combat.phase !== 'won' ? combat.enemy.lungeAttempts - combat.enemy.lunges : 0,
                   hpRemaining: combat.player.hp,
                   playerAttacks: combat.player.attacks,
                   dodgeAttempts: combat.player.dodges,
@@ -128,11 +131,12 @@ export function summarizeWeaponBalance(rows) {
       avgDamageDealt: Number((rooms.reduce((sum, room) => sum + room.damageDealt, 0) / rooms.length).toFixed(2)),
       avgDamageTaken: Number((rooms.reduce((sum, room) => sum + room.damageTaken, 0) / rooms.length).toFixed(2)),
       avgEnemyAttacks: Number((rooms.reduce((sum, room) => sum + room.enemyAttacks, 0) / rooms.length).toFixed(3)),
-      avgEnemyHits: Number((rooms.reduce((sum, room) => sum + room.enemyHits, 0) / rooms.length).toFixed(3)),
       avgLungeAttempts: Number((rooms.reduce((sum, room) => sum + room.lungeAttempts, 0) / rooms.length).toFixed(3)),
       avgLungeHits: Number((rooms.reduce((sum, room) => sum + room.lungeHits, 0) / rooms.length).toFixed(3)),
       avgLungeAvoided: Number((rooms.reduce((sum, room) => sum + room.lungeAvoided, 0) / rooms.length).toFixed(3)),
       avgEnemyHits: Number((rooms.reduce((sum, room) => sum + room.enemyHits, 0) / rooms.length).toFixed(3)),
+      avgLungeMisses: Number((rooms.reduce((sum, room) => sum + room.lungeMisses, 0) / rooms.length).toFixed(3)),
+      avgLungeInterrupted: Number((rooms.reduce((sum, room) => sum + room.lungeInterrupted, 0) / rooms.length).toFixed(3)),
       minHp: Math.min(...rooms.map(room => room.hpRemaining)),
     };
   });
