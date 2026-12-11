@@ -33,6 +33,9 @@
     .weapon-select[hidden]{display:none}
     .weapon-select{display:grid;gap:7px;border:1px solid #405442;background:#1b2a20;border-radius:8px;padding:8px;color:#c4cbbb;font-size:11px}
     .weapon-select-control{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;gap:8px}
+    .weapon-select-control[hidden]{display:none}
+    .difficulty-hint{margin:0;font-size:11px;color:#e5d49c;line-height:1.4}
+    .difficulty-hint[hidden]{display:none}
     .weapon-comparison{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
     .weapon-card{display:grid;gap:5px;min-width:0;padding:7px 6px;border:1px solid #405442;border-radius:7px;background:linear-gradient(145deg,#26352a,#1a271f)}
     .weapon-card{appearance:none;text-align:left;font-weight:400;touch-action:manipulation}
@@ -142,6 +145,14 @@
     <p class="run-recap-build" id="run-recap-build"></p>
   </section>
   <section class="weapon-select" id="weapon-select" aria-label="武器选择">
+    <div class="weapon-select-control" id="difficulty-control">
+      <label for="difficulty">难度</label>
+      <select id="difficulty">
+        <option value="normal">普通冒险</option>
+        <option value="danger">险境挑战</option>
+      </select>
+    </div>
+    <p class="difficulty-hint" id="difficulty-hint" hidden>敌人更耐打，同一趟内生命不恢复；下一趟重新满血。</p>
     <div class="weapon-select-control">
       <label for="weapon">出发武器</label>
       <select id="weapon">
@@ -165,7 +176,7 @@
   <div class="foot">黄圈提示落点与蓄力进度；金色数字是对敌伤害，红色数字是受到伤害。侧闪不保证成功。</div>
 </main>
 <script type="module">
-  import { DUNGEON_ROOMS } from './run.js';
+  import { DUNGEON_ROOMS, DUNGEON_DIFFICULTIES } from './run.js';
   import { createDungeonSession, startDungeonSession, advanceDungeonSession, chooseDungeonSessionBlessing, chooseDungeonSessionEliteReward, pauseDungeonSession, resumeDungeonSession, beginNextDungeonSessionRun, selectDungeonSessionWeapon } from './session.js';
   import { ENEMY_TYPES, WEAPON_TYPES, BLESSING_TYPES, BLESSING_COMBOS, ELITE_REWARDS } from './engine.js';
   import { previewDungeonChoice } from './choice-preview.js';
@@ -185,6 +196,9 @@
     enemyBar: document.querySelector('#enemy-bar'),
     message: document.querySelector('#message'),
     weapon: document.querySelector('#weapon'),
+    difficulty: document.querySelector('#difficulty'),
+    difficultyControl: document.querySelector('#difficulty-control'),
+    difficultyHint: document.querySelector('#difficulty-hint'),
     weaponSelect: document.querySelector('#weapon-select'),
     weaponComparison: document.querySelector('#weapon-comparison'),
     roomProgress: document.querySelector('#room-progress'),
@@ -370,7 +384,10 @@
       : session.phase === 'failed'
         ? `挑战失败；重新挑战从第一趟开始，保留刻印：${ownedRewards}`
         : `已收集：${ownedRewards}`;
-    setText(ui.sessionDetail, sessionDetail);
+    setText(ui.sessionDetail, session.difficulty === 'normal' ? sessionDetail : `${DUNGEON_DIFFICULTIES[session.difficulty].name} · ${sessionDetail}`);
+    ui.difficulty.value = session.difficulty;
+    ui.difficultyControl.hidden = session.phase !== 'ready';
+    ui.difficultyHint.hidden = session.phase !== 'ready' || session.difficulty === 'normal';
     const recapWasHidden = ui.runRecap.hidden;
     renderDungeonRecap(ui, session);
     for (const step of ui.runTrack.querySelectorAll("[data-run-step]")) {
@@ -422,6 +439,14 @@
     requestAnimationFrame(loop);
   }
 
+  ui.difficulty.addEventListener('change', () => {
+    if (session.phase !== 'ready' || !Object.hasOwn(DUNGEON_DIFFICULTIES, ui.difficulty.value)) return;
+    session = createDungeonSession(session.seed, session.weaponKind, { difficulty: ui.difficulty.value });
+    state = session.run;
+    resetClock();
+    render();
+  });
+
   ui.weapon.addEventListener('change', () => {
     selectDungeonSessionWeapon(session, ui.weapon.value);
     state = session.run;
@@ -436,6 +461,7 @@
     } else if (session.phase === 'failed' || session.phase === 'complete') {
       session = createDungeonSession(state.seed + 1, session.weaponKind, {
         runLimit: session.runLimit,
+        difficulty: session.difficulty,
         awakenings: session.phase === 'failed' ? session.awakenings : [],
       });
       startDungeonSession(session);
