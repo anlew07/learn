@@ -31,6 +31,16 @@ for (const [width, height] of sizes) {
     const recap = page.locator("#run-recap");
     await expect(page.locator("main")).toHaveAttribute("data-phase", "ready");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const spear = page.locator('[data-weapon-card="spear"]');
+    const spearPoint = await visibleCenter(spear, width, height);
+    await page.touchscreen.tap(spearPoint.x, spearPoint.y);
+    await expect(spear).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#weapon")).toHaveValue("spear");
+    const sword = page.locator('[data-weapon-card="shortblade"]');
+    const swordPoint = await visibleCenter(sword, width, height);
+    await page.touchscreen.tap(swordPoint.x, swordPoint.y);
+    await expect(sword).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#weapon")).toHaveValue("shortblade");
     const { x, y } = await visibleCenter(start, width, height);
     expect((await start.boundingBox()).height).toBeGreaterThanOrEqual(44);
     if (width === 320) {
@@ -50,11 +60,25 @@ for (const [width, height] of sizes) {
       await visibleCenter(recap, width, height);
       const cleared = recap.getByText(run === 3 ? "9/9" : "3/3", { exact: true });
       await expect(cleared).toBeVisible();
-      if (run < 3) await start.tap();
+      await expect(page.locator(".stage")).toBeHidden();
+      await expect(page.locator(".hud")).toBeHidden();
+      await expect(page.locator("#message")).toBeHidden();
+      const next = await visibleCenter(start, width, height);
+      if (run < 3) {
+        await page.touchscreen.tap(next.x, next.y);
+        await expect(page.locator(".stage")).toBeVisible();
+        await expect(recap).toBeHidden();
+      }
     }
     if (width === 320) {
       await info.attach("final-recap", { body: await page.screenshot(), contentType: "image/png" });
     }
+    await expect(start).toHaveText("开始全新挑战");
+    const restart = await visibleCenter(start, width, height);
+    await page.touchscreen.tap(restart.x, restart.y);
+    await expect(page.locator(".stage")).toBeVisible();
+    await expect(recap).toBeHidden();
+    await expect(page.locator("#session-title")).toContainText("第 1 / 3 趟冒险");
   });
 }
 
