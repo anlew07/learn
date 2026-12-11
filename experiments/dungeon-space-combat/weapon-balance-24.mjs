@@ -155,7 +155,14 @@ export function compareWeaponBalance(rows) {
         const second = secondByKey.get(first.key);
         if (!second) throw new Error('Missing paired weapon session: ' + first.key);
         const a = sessionMetrics(first), b = sessionMetrics(second);
-        if (dominates(a, b)) firstDominates += 1;
+        if (first.outcome !== second.outcome) {
+          if (first.outcome === 'complete') firstDominates += 1;
+          else if (second.outcome === 'complete') secondDominates += 1;
+          else throw new Error('Unknown paired session outcome');
+        } else if (first.outcome === 'failed' && first.rooms.length !== second.rooms.length) {
+          if (first.rooms.length > second.rooms.length) firstDominates += 1;
+          else secondDominates += 1;
+        } else if (dominates(a, b)) firstDominates += 1;
         else if (dominates(b, a)) secondDominates += 1;
         else tradeoffs += 1;
       }

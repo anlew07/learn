@@ -15,6 +15,26 @@ describe('three-run weapon role balance', () => {
     expect(WEAPON_TYPES.staff.reach).toBeGreaterThan(WEAPON_TYPES.spear.reach);
   });
 
+
+  it('ranks completion and deeper progress ahead of shorter failed sessions', () => {
+    const room = { seconds: 1, damageTaken: 0, hpRemaining: 0 };
+    const rows = [
+      { key: 'paired', weapon: 'shortblade', outcome: 'failed', rooms: [room] },
+      { key: 'paired', weapon: 'spear', outcome: 'failed', rooms: [room, room] },
+      {
+        key: 'paired', weapon: 'staff', outcome: 'complete',
+        rooms: Array.from({ length: 9 }, () => ({ seconds: 10, damageTaken: 2, hpRemaining: 1 })),
+      },
+    ];
+    const pairs = compareWeaponBalance(rows);
+    expect(pairs).toHaveLength(3);
+    for (const pair of pairs) {
+      expect(pair.firstDominates).toBe(0);
+      expect(pair.secondDominates).toBe(1);
+      expect(pair.tradeoffs).toBe(0);
+    }
+  });
+
   it('does not let staff dominate spear across paired three-run sessions', () => {
     const rows = simulateWeaponBalance(8);
     expect(rows).toHaveLength(192);
