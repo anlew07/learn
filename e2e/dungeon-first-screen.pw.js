@@ -99,3 +99,21 @@ for (const [width, height] of sizes) {
     await expect(page.getByRole("link", { name: "开始游戏" })).toBeVisible();
   });
 }
+
+for (const [width, height] of sizes) {
+  test(`danger challenge starts at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    await page.goto("./experiments/dungeon-space-combat/");
+    const difficulty = page.locator("#difficulty");
+    await expect(difficulty).toHaveValue("normal");
+    await difficulty.selectOption("danger");
+    await expect(page.locator("#difficulty-hint")).toBeVisible();
+    await expect(page.locator("#enemy-hp")).toHaveText("生命 60 / 60");
+    const point = await visibleCenter(page.locator("#start"), width, height);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(page.locator("main")).toHaveAttribute("data-phase", "running");
+    await expect(difficulty).toBeHidden();
+    await expect(page.locator("#session-detail")).toContainText("险境挑战");
+  });
+}
