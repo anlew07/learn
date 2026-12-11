@@ -35,6 +35,7 @@
     .weapon-select-control{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;gap:8px}
     .weapon-comparison{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
     .weapon-card{display:grid;gap:5px;min-width:0;padding:7px 6px;border:1px solid #405442;border-radius:7px;background:linear-gradient(145deg,#26352a,#1a271f)}
+    .weapon-card{appearance:none;text-align:left;font-weight:400;touch-action:manipulation}
     .weapon-card[data-selected="true"]{border-color:#d6b779;background:linear-gradient(145deg,#3a3929,#262c21);box-shadow:inset 0 0 0 1px #d6b77933}
     .weapon-card-head{display:grid;gap:2px;min-width:0;padding-bottom:4px;border-bottom:1px solid #405442}
     .weapon-card-head strong{font-size:10px;line-height:1.25;color:#f1e5c7;white-space:nowrap}
@@ -89,6 +90,9 @@
     button:disabled{opacity:.42}
     button:focus-visible,select:focus-visible{outline:3px solid #f0d49a;outline-offset:2px}
     .foot{font-size:10px;line-height:1.5;color:#aab7a7;margin-top:auto}
+    main:is([data-session="between-runs"],[data-session="complete"],[data-session="failed"]) :is(.stage,.hud,.intro,.message,.foot){display:none}
+    main[data-session="complete"] .run-recap{border-color:#c9af75;background:linear-gradient(145deg,#393b29,#20291f)}
+    main[data-session="failed"] .run-recap{border-color:#a87565}
     main[data-phase="choice"] .intro,main[data-phase="reward"] .intro,main[data-phase="choice"] .message,main[data-phase="reward"] .message,main[data-phase="choice"] .foot,main[data-phase="reward"] .foot{display:none}
     main[data-phase="choice"] .hud,main[data-phase="reward"] .hud{display:none}
     main[data-phase="choice"] .session-copy span,main[data-phase="reward"] .session-copy span{display:none}
@@ -287,7 +291,8 @@
   function renderWeaponComparison() {
     if (!ui.weaponComparison.childElementCount) {
       const cards = Object.values(WEAPON_TYPES).map(weapon => {
-        const card = document.createElement('article');
+        const card = document.createElement('button');
+        card.type = 'button';
         const heading = document.createElement('div');
         const name = document.createElement('strong');
         const role = document.createElement('small');
@@ -300,6 +305,11 @@
         role.textContent = weapon.role;
         heading.append(name, role);
         card.append(heading);
+        card.addEventListener('click', () => {
+          if (!selectDungeonSessionWeapon(session, weapon.id)) return;
+          state = session.run;
+          render();
+        });
         const stats = [
           ['damage', '伤害', String(weapon.damage)],
           ['interval', '间隔', weapon.interval.toFixed(2) + 's'],
@@ -325,6 +335,7 @@
       const weapon = WEAPON_TYPES[card.dataset.weaponCard];
       const selected = weapon.id === session.weaponKind;
       card.dataset.selected = String(selected);
+      card.setAttribute('aria-pressed', String(selected));
       setText(card.querySelector('.weapon-card-role'), weapon.role + (selected ? ' · 已选' : ''));
     }
   }
@@ -347,6 +358,7 @@
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
     ui.main.dataset.phase = state.phase;
+    ui.main.dataset.session = session.phase;
     ui.homeLink.hidden = !['ready', 'complete', 'failed'].includes(session.phase);
     setText(ui.message, state.phase === 'ready'
       ? '选武器后开始探索。角色自动战斗，清房选祝福，击败精英获得刻印。'
@@ -354,7 +366,7 @@
     setText(ui.sessionTitle, `第 ${session.runNumber} / ${session.runLimit} 趟冒险 · ${session.completedRuns} 趟完成`);
     const ownedRewards = session.awakenings.map(id => ELITE_REWARDS[id].name).join('、') || '尚无精英刻印';
     const sessionDetail = session.phase === 'complete'
-      ? `三趟冒险完成！最终刻印：${ownedRewards}。新会话将从零开始。`
+      ? `三趟冒险完成！最终刻印：${ownedRewards}。全新挑战将从零开始。`
       : session.phase === 'failed'
         ? `挑战失败；重新挑战从第一趟开始，保留刻印：${ownedRewards}`
         : `已收集：${ownedRewards}`;
@@ -376,7 +388,7 @@
     ui.start.disabled = session.phase === 'active';
     ui.start.hidden = session.phase === 'active';
     ui.pause.hidden = session.phase !== 'active';
-    setText(ui.start, session.phase === 'ready' ? '开始探索' : session.phase === 'between-runs' ? '开始下一趟' : session.phase === 'complete' ? '开启新会话' : session.phase === 'failed' ? '重新挑战' : '探索中');
+    setText(ui.start, session.phase === 'ready' ? '开始探索' : session.phase === 'between-runs' ? '开始下一趟' : session.phase === 'complete' ? '开始全新挑战' : session.phase === 'failed' ? '重新挑战' : '探索中');
     ui.pause.disabled = !['running', 'paused'].includes(state.phase);
     ui.blessingChoice.hidden = state.phase !== 'choice';
     ui.rewardChoice.hidden = state.phase !== 'reward';
@@ -385,7 +397,9 @@
     renderChoices(ui.rewardOptions, state.phase === 'reward' ? state.availableRewards : [], ELITE_REWARDS, chooseDungeonSessionEliteReward);
     setText(ui.pause, state.phase === 'paused' ? '继续' : '暂停');
     setText(ui.roomProgress, `${state.roomIndex + 1} / ${DUNGEON_ROOMS.length} · ${DUNGEON_ROOMS[state.roomIndex].name}`);
-    setText(document.querySelector('.intro'), DUNGEON_ROOMS[state.roomIndex].description);
+    setText(document.querySelector('.intro'), session.phase === 'ready'
+      ? '目标：清理三个房间，击败精英，完成三趟冒险。'
+      : DUNGEON_ROOMS[state.roomIndex].description);
     observeCombatFeedback(feedback, state.combat);
     renderCombatScene(ctx, state, feedback, motionPreference.matches);
     if (recapWasHidden && !ui.runRecap.hidden) window.scrollTo(0, 0);
