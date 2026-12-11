@@ -13,6 +13,9 @@
     header{display:flex;align-items:center;justify-content:space-between;gap:8px}
     h1{font-size:21px;letter-spacing:.08em;margin:0;line-height:1.2}
     .tag{font-size:10px;letter-spacing:.12em;color:#b9c7b6}
+    .home-link{flex:none;min-width:44px;min-height:44px;display:grid;place-items:center;color:#f0d49a;font-size:12px;text-decoration:none;border:1px solid #52634d;border-radius:7px}
+    .home-link[hidden]{display:none}
+    .home-link:focus-visible{outline:3px solid #f0d49a;outline-offset:2px}
     .room-chip{flex:none;border:1px solid #627552;background:#243528;border-radius:999px;padding:6px 10px;color:#e5d49c;font-size:11px;font-weight:700;white-space:nowrap}
     .intro{font-size:11px;color:#c4cbbb;margin:0;line-height:1.4;min-height:15px}
     .session-panel{display:grid;grid-template-columns:minmax(0,1fr) 104px;align-items:center;gap:10px;border:1px solid #52634d;background:linear-gradient(110deg,#243329,#1b2820);border-radius:9px;padding:9px 10px}
@@ -125,7 +128,7 @@
 </head>
 <body>
 <main>
-  <header><div><div class="tag">三趟挑战 · 无存档试玩</div><h1>石径地牢</h1></div><div class="room-chip" id="room-progress">1 / 3 · 石径</div></header>
+  <header><div><div class="tag">三趟挑战 · 无存档试玩</div><h1>石径地牢</h1></div><a class="home-link" id="home-link" href="../../play/" aria-label="返回游戏首页">首页</a><div class="room-chip" id="room-progress">1 / 3 · 石径</div></header>
   <section class="session-panel" id="session-panel" aria-live="polite"><div class="session-copy"><strong id="session-title">第 1 / 3 趟冒险</strong><span id="session-detail">本次获得的精英刻印会带入下一趟冒险。</span></div><div class="run-track" id="run-track" aria-label="三趟冒险进度"><span data-run-step="1" data-state="active"><i></i><small>01</small></span><span data-run-step="2" data-state="next"><i></i><small>02</small></span><span data-run-step="3" data-state="next"><i></i><small>03</small></span></div></section>
   <p class="intro">三种武器各有攻击距离、伤害和速度；三类敌人也有不同的追击与攻击方式。</p>
   <section class="run-recap" id="run-recap" hidden aria-labelledby="run-recap-title">
@@ -182,6 +185,7 @@
     weaponComparison: document.querySelector('#weapon-comparison'),
     roomProgress: document.querySelector('#room-progress'),
     main: document.querySelector('main'),
+    homeLink: document.querySelector('#home-link'),
     start: document.querySelector('#start'),
     pause: document.querySelector('#pause'),
     blessingChoice: document.querySelector('#blessing-choice'),
@@ -343,6 +347,7 @@
     ui.playerBar.style.width = `${player.hp / 30 * 100}%`;
     ui.enemyBar.style.width = `${enemy.hp / enemyMaxHp * 100}%`;
     ui.main.dataset.phase = state.phase;
+    ui.homeLink.hidden = !['ready', 'complete', 'failed'].includes(session.phase);
     setText(ui.message, state.phase === 'ready'
       ? '选武器后开始探索。角色自动战斗，清房选祝福，击败精英获得刻印。'
       : state.log);

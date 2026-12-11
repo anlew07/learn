@@ -57,3 +57,21 @@ for (const [width, height] of sizes) {
     }
   });
 }
+
+for (const [width, height] of sizes) {
+  test(`title screen starts dungeon at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("./play/");
+    await expect(page.getByRole("heading", { name: "石径地牢" })).toBeVisible();
+    await expect(page.locator("footer")).toContainText("当前试玩不保存进度");
+    const start = page.getByRole("link", { name: "开始游戏" });
+    const point = await visibleCenter(start, width, height);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(page.locator("main")).toHaveAttribute("data-phase", "ready");
+    await expect(page.locator("#start")).toBeVisible();
+    const home = page.getByRole("link", { name: "返回游戏首页" });
+    const back = await visibleCenter(home, width, height);
+    await page.touchscreen.tap(back.x, back.y);
+    await expect(page.getByRole("link", { name: "开始游戏" })).toBeVisible();
+  });
+}
