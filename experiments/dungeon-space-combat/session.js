@@ -22,9 +22,10 @@ export function createDungeonSession(seed = 1, weaponKind = 'shortblade', option
     ? Math.max(1, Math.floor(requestedLimit))
     : DEFAULT_SESSION_RUN_LIMIT;
   const awakenings = uniqueRewards(options.awakenings ?? []);
-  const run = createDungeonRun(seed, weaponKind, awakenings);
+  const run = createDungeonRun(seed, weaponKind, awakenings, options.difficulty ?? 'normal');
   return {
     seed,
+    difficulty: run.difficulty,
     weaponKind,
     runLimit,
     runNumber: 1,
@@ -67,7 +68,7 @@ export function summarizeDungeonSession(session) {
 export function selectDungeonSessionWeapon(session, weaponKind) {
   if (session.phase === 'active' || !Object.hasOwn(WEAPON_TYPES, weaponKind)) return false;
   if (session.phase === 'ready') {
-    session.run = createDungeonRun(session.run.seed, weaponKind, session.awakenings);
+    session.run = createDungeonRun(session.run.seed, weaponKind, session.awakenings, session.difficulty);
   }
   session.weaponKind = weaponKind;
   return true;
@@ -121,6 +122,7 @@ export function beginNextDungeonSessionRun(session, seedOffset = 1) {
     session.run.seed + seedOffset,
     session.weaponKind,
     session.awakenings,
+    session.difficulty,
   );
   if (!startDungeonRun(nextRun)) return false;
   session.run = nextRun;
