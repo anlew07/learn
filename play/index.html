@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17221c">
+  <meta name="description" content="选择武器，探索石径地牢，收集祝福与刻印。">
+  <title>石径地牢 · 试玩版</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#101713;color:#eee5cd}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at 50% 25%,#344537,#101713 72%)}
+    main{max-width:440px;min-height:100vh;min-height:100dvh;margin:auto;padding:max(22px,env(safe-area-inset-top)) 24px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:20px;text-align:center}
+    .edition{color:#b9c7b6;font-size:12px;letter-spacing:.18em}
+    .gate{width:min(58%,180px);height:auto;margin:0 auto;image-rendering:pixelated;filter:drop-shadow(0 6px 0 #0c130e)}
+    h1{font-size:clamp(34px,10vw,46px);letter-spacing:.12em;margin:0;color:#f1d69c;text-shadow:0 3px #59482e}
+    p{margin:0;line-height:1.6}
+    .tagline{font-size:14px;color:#d1d9c9}
+    nav{display:grid;gap:10px}
+    a,summary{min-height:48px;border:1px solid #728262;border-radius:6px;display:grid;place-items:center;padding:12px;color:#f1eddf;font-weight:700;text-decoration:none;touch-action:manipulation}
+    .start{background:linear-gradient(#efd69f,#d4ae6e);color:#1b261c;border-color:#f1d69c;box-shadow:0 3px #98784c;font-size:19px}
+    summary{background:#243528;cursor:pointer;font-size:15px}
+    details p{padding:10px 3px 0;font-size:14px;text-align:left;color:#d1d9c9}
+    a:focus-visible,summary:focus-visible{outline:3px solid #f0d49a;outline-offset:3px}
+    footer{font-size:12px;color:#b5c1af;line-height:1.6}
+    @media(max-height:650px){main{gap:13px}.gate{width:min(42%,130px)}}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="edition">奇幻冒险 · 初期试玩</p>
+    <svg class="gate" viewBox="0 0 64 64" role="img" aria-label="像素风地牢石门" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <path fill="#19241b" d="M4 60V20H12V12H20V4H44V12H52V20H60V60Z"/>
+      <path fill="#77846b" d="M8 56V24H16V16H24V8H40V16H48V24H56V56H44V28H40V20H24V28H20V56Z"/>
+      <path fill="#4b5c48" d="M8 32H20V36H8ZM8 44H20V48H8ZM44 32H56V36H44ZM44 44H56V48H44ZM24 8H28V20H24ZM36 8H40V20H36Z"/>
+      <path fill="#0e1812" d="M20 56V28H24V20H40V28H44V56Z"/>
+      <path fill="#d4ae6e" d="M29 35H35V41H29ZM31 31H33V35H31Z"/>
+      <path fill="#53634d" d="M4 56H60V60H4Z"/>
+      <path fill="#a2ab85" d="M12 24H16V28H12ZM48 24H52V28H48ZM28 12H36V16H28Z"/>
+    </svg>
+    <h1>石径地牢</h1>
+    <p class="tagline">挑选武器，深入地牢。<br>用祝福和刻印打造你的冒险路线。</p>
+    <nav aria-label="游戏菜单">
+      <a class="start" href="../experiments/dungeon-space-combat/">开始游戏</a>
+      <details>
+        <summary>怎么玩</summary>
+        <p>选好武器后开始探索。冒险者会自动移动、攻击和躲避危险。每次清理普通房间后选择祝福，击败精英获得刻印，完成三趟挑战。</p>
+      </details>
+    </nav>
+    <footer>当前试玩不保存进度。刷新或关闭页面会结束本次挑战。</footer>
+  </main>
+</body>
+</html>
