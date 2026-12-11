@@ -9,6 +9,11 @@ import {
   ELITE_REWARDS,
 } from './engine.js';
 
+export const DUNGEON_DIFFICULTIES = Object.freeze({
+  normal: Object.freeze({ name: '普通冒险', healthMultipliers: Object.freeze([1, 1, 1]), carryHealth: false }),
+  danger: Object.freeze({ name: '险境挑战', healthMultipliers: Object.freeze([2.5, 1.25, 2.75]), carryHealth: true }),
+});
+
 export const DUNGEON_ROOMS = Object.freeze([
   Object.freeze({
     id: 'stone-path',
@@ -50,17 +55,21 @@ function offerBlessings(seed, roomIndex) {
   return choices.slice(0, 2);
 }
 
-function createRoomCombat(seed, roomIndex, weaponKind, blessings, awakenings) {
+function createRoomCombat(seed, roomIndex, weaponKind, blessings, awakenings, difficulty) {
   const room = DUNGEON_ROOMS[roomIndex];
   const combat = createCombat(seed + roomIndex * 101, room.enemyKind, weaponKind, blessings, awakenings);
+  combat.enemy.maxHp = Math.round(combat.enemy.maxHp * DUNGEON_DIFFICULTIES[difficulty].healthMultipliers[roomIndex]);
+  combat.enemy.hp = combat.enemy.maxHp;
   combat.enemy.x = room.x;
   combat.enemy.y = room.y;
   combat.log = `进入${room.name}。遭遇：${room.enemyLabel}。`;
   return combat;
 }
 
-export function createDungeonRun(seed = 1, weaponKind = 'shortblade', startingAwakenings = []) {
+export function createDungeonRun(seed = 1, weaponKind = 'shortblade', startingAwakenings = [], difficulty = 'normal') {
+  if (!Object.hasOwn(DUNGEON_DIFFICULTIES, difficulty)) throw new Error('Unknown dungeon difficulty');
   return {
+    difficulty,
     seed,
     phase: 'ready',
     roomIndex: 0,
@@ -71,7 +80,7 @@ export function createDungeonRun(seed = 1, weaponKind = 'shortblade', startingAw
     availableBlessings: [],
     availableRewards: [],
     roomResults: [],
-    combat: createRoomCombat(seed, 0, weaponKind, [], startingAwakenings),
+    combat: createRoomCombat(seed, 0, weaponKind, [], startingAwakenings, difficulty),
     log: '沿着石径进入地牢。角色会自主探索并处理遭遇。',
   };
 }
@@ -135,8 +144,10 @@ export function resumeDungeonRun(run) {
 }
 
 function enterNextRoom(run) {
+  const previousHp = run.combat.player.hp;
   run.roomIndex += 1;
-  run.combat = createRoomCombat(run.seed, run.roomIndex, run.weaponKind, run.blessings, run.awakenings);
+  run.combat = createRoomCombat(run.seed, run.roomIndex, run.weaponKind, run.blessings, run.awakenings, run.difficulty);
+  if (DUNGEON_DIFFICULTIES[run.difficulty].carryHealth) run.combat.player.hp = previousHp;
   startCombat(run.combat);
   run.phase = 'running';
   run.log = `选择生效。进入${DUNGEON_ROOMS[run.roomIndex].name}。`;
